@@ -130,3 +130,96 @@ def test_reset_rate_limit_clears_email_and_ip_entries(service):
         ]
     )
     assert service.repository.delete_record.call_count == 2
+
+
+def test_check_rate_limit_without_previous_records_allows_request(service, flask_app, monkeypatch):
+    """An untouched email/IP starts with the full quota."""
+    monkeypatch.setattr("app.features.auth.services.utc_now_naive", lambda: NOW)
+    service.repository.get_record.return_value = None
+
+    with flask_app.app_context():
+        result = service.check_rate_limit(" ALICE@Example.com ", "198.51.100.7")
+
+    assert result == {"is_blocked": False, "retry_after": 0, "attempts_left": 3}
+    service.repository.get_record.assert_has_calls(
+        [
+            call("login", "ip", "198.51.100.7"),
+            call("login", "email", "alice@example.com"),
+        ]
+    )
+    assert service.repository.get_record.call_count == 2
+
+
+def test_check_rate_limit_uses_longest_retry_for_two_active_blocks(service, flask_app, monkeypatch):
+    """When email and IP are blocked, report the longer remaining lockout."""
+    monkeypatch.setattr("app.features.auth.services.utc_now_naive", lambda: NOW)
+    records = {
+        "ip": make_record(attempts=3, blocked_for=20),
+        "email": make_record(attempts=3, blocked_for=45),
+    }
+    service.repository.get_record.side_effect = lambda action, scope, identifier: records[scope]
+
+    with flask_app.app_context():
+        result = service.check_rate_limit("alice@example.com", "198.51.100.7")
+
+    assert result == {"is_blocked": True, "retry_after": 45, "attempts_left": 0}
+
+
+def test_expired_tracking_window_resets_unblocked_attempts(service, flask_app):
+    """After the tracking window expires, old failed attempts stop counting."""
+    record = make_record(attempts=2, window_age=61)
+
+    with flask_app.app_context():
+        service._refresh_if_expired(record, NOW)
+
+    assert record.attempts == 0
+    assert record.window_start == NOW
+    assert record.blocked_until is None
+    service.repository.save.assert_called_once_with(record)
+
+
+def test_active_tracking_window_keeps_attempts(service, flask_app):
+    """Failed attempts remain counted before the tracking window expires."""
+    record = make_record(attempts=2, window_age=59)
+    original_window_start = record.window_start
+
+    with flask_app.app_context():
+        service._refresh_if_expired(record, NOW)
+
+    assert record.attempts == 2
+    assert record.window_start == original_window_start
+    assert record.blocked_until is None
+    service.repository.save.assert_not_called()
+
+
+def test_attempt_below_configured_threshold_does_not_block(service, flask_app, monkeypatch):
+    """A second failure out of three must leave one attempt available."""
+    monkeypatch.setattr("app.features.auth.services.utc_now_naive", lambda: NOW)
+    records = {"ip": make_record(attempts=1), "email": make_record(attempts=1)}
+    service.repository.get_or_create.side_effect = lambda action, scope, identifier: records[scope]
+
+    with flask_app.app_context():
+        result = service.record_attempt("alice@example.com", "198.51.100.7")
+
+    assert result == {"is_blocked": False, "retry_after": 0, "attempts_left": 1}
+    assert all(record.attempts == 2 for record in records.values())
+    assert all(record.blocked_until is None for record in records.values())
+    assert service.repository.save.call_count == 2
+
+
+def test_failed_attempt_after_window_expiry_starts_fresh_quota(service, flask_app, monkeypatch):
+    """Expired counters restart at one rather than immediately re-blocking."""
+    monkeypatch.setattr("app.features.auth.services.utc_now_naive", lambda: NOW)
+    records = {
+        "ip": make_record(attempts=2, window_age=61),
+        "email": make_record(attempts=2, window_age=61),
+    }
+    service.repository.get_or_create.side_effect = lambda action, scope, identifier: records[scope]
+
+    with flask_app.app_context():
+        result = service.record_attempt("alice@example.com", "198.51.100.7")
+
+    assert result == {"is_blocked": False, "retry_after": 0, "attempts_left": 2}
+    assert all(record.attempts == 1 for record in records.values())
+    assert all(record.window_start == NOW for record in records.values())
+    assert all(record.blocked_until is None for record in records.values())
