@@ -32,7 +32,7 @@ class Asignatura(db.Model):
 
     dataset_id = db.Column(db.Integer, db.ForeignKey("asignatura_dataset.id"), nullable=False)
 
-    codigo = db.Column(db.String(30), nullable=False)
+    codigo = db.Column(db.String(7), nullable=False)
     nombre = db.Column(db.String(255), nullable=False)
     curso = db.Column(db.Integer, nullable=False)
     duracion = db.Column(db.String(50), nullable=False)
