@@ -5,7 +5,6 @@ from app.features.api_keys.models import ApiKey
 from app.features.api_keys.security import hash_api_key
 from app.features.auth.repositories import UserRepository
 
-
 pytestmark = pytest.mark.integration
 
 

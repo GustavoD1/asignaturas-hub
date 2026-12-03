@@ -6,7 +6,6 @@ from app.features.api_keys.repositories import ApiKeyRepository
 from app.features.auth.models import utc_now_naive
 from app.features.auth.repositories import UserRepository
 
-
 pytestmark = [
     pytest.mark.repository,
     pytest.mark.usefixtures("clean_database"),

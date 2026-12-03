@@ -21,9 +21,7 @@ def test_generate_api_key_creates_unique_keys():
 def test_hash_api_key_returns_expected_sha256():
     api_key = "abc"
 
-    expected_hash = (
-        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-    )
+    expected_hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
     result = hash_api_key(api_key)
 

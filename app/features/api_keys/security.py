@@ -1,7 +1,6 @@
 import hashlib
 import secrets
 
-
 ALLOWED_SCOPES = frozenset({"read:datasets", "read:search"})
 
 

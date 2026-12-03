@@ -6,7 +6,6 @@ from wtforms.validators import ValidationError
 from app.features.api_keys import api_keys_bp
 from app.features.api_keys.services import ApiKeyService
 
-
 api_key_service = ApiKeyService()
 
 
@@ -17,11 +16,7 @@ def serialize_api_key(api_key):
         "name": api_key.name,
         "scopes": api_key.scopes,
         "created_at": api_key.created_at.isoformat(),
-        "revoked_at": (
-            api_key.revoked_at.isoformat()
-            if api_key.revoked_at is not None
-            else None
-        ),
+        "revoked_at": (api_key.revoked_at.isoformat() if api_key.revoked_at is not None else None),
     }
 
 
@@ -43,10 +38,12 @@ def list_api_keys():
     """List API keys belonging to the authenticated user."""
     api_keys = api_key_service.list_keys(current_user.id)
 
-    response = jsonify({
-        "api_keys": [serialize_api_key(key) for key in api_keys],
-        "csrf_token": generate_csrf(),
-    })
+    response = jsonify(
+        {
+            "api_keys": [serialize_api_key(key) for key in api_keys],
+            "csrf_token": generate_csrf(),
+        }
+    )
 
     response.headers["Cache-Control"] = "no-store"
 
@@ -70,10 +67,12 @@ def create_api_key():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
-    response = jsonify({
-        "api_key": serialize_api_key(api_key),
-        "key": plain_key,
-    })
+    response = jsonify(
+        {
+            "api_key": serialize_api_key(api_key),
+            "key": plain_key,
+        }
+    )
 
     response.headers["Cache-Control"] = "no-store"
 
@@ -94,9 +93,7 @@ def revoke_api_key(key_id):
     if not revoked:
         return jsonify({"error": "API key not found."}), 404
 
-    response = jsonify({
-        "message": "API key revoked successfully."
-    })
+    response = jsonify({"message": "API key revoked successfully."})
 
     response.headers["Cache-Control"] = "no-store"
 

@@ -155,7 +155,8 @@ def test_summary_dataset_titles_link_to_their_own_dataset_page():
         driver.get(f"{host}/profile/summary")
 
         WebDriverWait(driver, 15).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, "#user-datasets-table tbody tr a")))
+            EC.presence_of_element_located((By.CSS_SELECTOR, "#user-datasets-table tbody tr a"))
+        )
         links = {
             link.text.strip(): link.get_attribute("href")
             for link in driver.find_elements(By.CSS_SELECTOR, "#user-datasets-table tbody tr a")

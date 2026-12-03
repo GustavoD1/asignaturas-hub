@@ -6,7 +6,6 @@ from app.features.api_keys.security import hash_api_key
 from app.features.api_keys.services import ApiKeyService
 from app.features.auth.repositories import UserRepository
 
-
 pytestmark = [
     pytest.mark.service,
     pytest.mark.usefixtures("clean_database"),
