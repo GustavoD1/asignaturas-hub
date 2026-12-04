@@ -1,10 +1,223 @@
 {% extends "base_template.html" %}
 
-{% block title %}View asignatura{% endblock %}
+{% block title %}Subir dataset de asignaturas{% endblock %}
+
+{% macro render_field(field, help_id=none) %}
+    <div class="mb-3">
+        {{ field.label(class_="form-label") }}
+        {% if field.flags.required %}
+            <span aria-hidden="true">*</span>
+        {% endif %}
+
+        {% if field.errors %}
+            {% set error_id = field.id ~ "-errors" %}
+            {% set described_by = (help_id ~ " " if help_id else "") ~ error_id %}
+            {{ field(class_="form-control is-invalid",
+                     aria_invalid="true",
+                     aria_describedby=described_by,
+                     **kwargs) }}
+            <div id="{{ error_id }}" class="invalid-feedback">
+                {% for error in field.errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+        {% elif help_id %}
+            {{ field(class_="form-control", aria_describedby=help_id, **kwargs) }}
+        {% else %}
+            {{ field(class_="form-control", **kwargs) }}
+        {% endif %}
+    </div>
+{% endmacro %}
 
 {% block content %}
+<h1 class="h2 mb-3"><strong>Subir</strong> dataset de asignaturas</h1>
 
+{% set errores_transitorios = get_flashed_messages(
+    category_filter=["asignatura-upload-error"]
+) %}
+{% set errores_csrf = form.csrf_token.errors if form.csrf_token is defined else [] %}
+
+{% if errores_visibles or errores_csrf %}
+    <div id="asignatura-alerta-errores" class="alert alert-danger" role="alert">
+        <ul class="mb-0">
+            {% for error in errores_csrf %}
+                <li>{{ error }}</li>
+            {% endfor %}
+            {% for error in form.csrf_token.errors %}
+                <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2"
+                id="asignatura-cerrar-errores">
+            Cerrar
+        </button>
+    </div>
+{% endif %}
+
+{% for mensaje in get_flashed_messages(
+    category_filter=["asignatura-upload-success"]
+) %}
+    <p class="alert alert-success" role="status">{{ mensaje }}</p>
+{% endfor %}
+
+<form method="post" action="{{ url_for('asignatura.validate_upload') }}"
+      enctype="multipart/form-data">
+    {{ form.hidden_tag() }}
+
+    <div class="row">
+        <div class="col-12 col-xl-6">
+            <section aria-labelledby="asignatura-info-heading">
+                <h2 class="h3 mb-3" id="asignatura-info-heading">Información general</h2>
+
+                <div class="row ps-4">
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.title) }}
+                    </div>
+
+                    <div class="col-12">
+                        {{ render_field(form.desc, rows=4) }}
+                    </div>
+
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.publication_type) }}
+                    </div>
+
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.publication_doi) }}
+                    </div>
+
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.tags) }}
+                    </div>
+                </div>
+            </section>
+
+       <section class="mt-4 mb-4" aria-labelledby="asignatura-authors-heading">
+        <h2 class="h3 mb-3" id="asignatura-authors-heading">Autores del dataset</h2>
+
+        <div class="ps-4">
+            <div class="row">
+                <div class="col-lg-6 col-12 mb-3">
+                    <label class="form-label" for="asignatura-autor-principal">
+                        Nombre del autor
+                    </label>
+                    <input id="asignatura-autor-principal" class="form-control" disabled
+                        value="{{ current_user.profile.surname }}, {{ current_user.profile.name }}">
+                </div>
+
+                <div class="col-lg-6 col-12 mb-3">
+                    <label class="form-label" for="asignatura-afiliacion-principal">
+                        Afiliación
+                    </label>
+                    <input id="asignatura-afiliacion-principal" class="form-control" disabled
+                        value="{{ current_user.profile.affiliation or '' }}">
+                </div>
+
+                <div class="col-lg-6 col-12 mb-3">
+                    <label class="form-label" for="asignatura-orcid-principal">
+                        ORCID
+                    </label>
+                    <input id="asignatura-orcid-principal" class="form-control" disabled
+                        value="{{ current_user.profile.orcid or '' }}">
+                </div>
+            </div>
+
+            <div id="asignatura-authors">
+                {% for author in form.authors %}
+                    <fieldset class="mb-3" data-author
+                            style="border: 2px dotted #ccc; border-radius: 10px;
+                                    padding: 10px; background-color: white;">
+                        <legend class="h6">Autor adicional</legend>
+
+                        <div class="row">
+                            <div class="col-lg-6 col-12">
+                                {{ render_field(author.form.name) }}
+                            </div>
+                            <div class="col-lg-6 col-12">
+                                {{ render_field(author.form.affiliation) }}
+                            </div>
+                            <div class="col-lg-6 col-12">
+                                {{ render_field(author.form.orcid) }}
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn btn-danger btn-sm" data-remove-author>
+                            Quitar autor
+                        </button>
+                    </fieldset>
+                {% endfor %}
+            </div>
+
+            <button type="button" class="btn btn-secondary" id="asignatura-add-author">
+                Añadir autor
+            </button>
+
+            <template id="asignatura-author-template">
+                <fieldset class="mb-3" data-author
+                        style="border: 2px dotted #ccc; border-radius: 10px;
+                                padding: 10px; background-color: white;">
+                    <legend class="h6">Autor adicional</legend>
+
+                    <div class="row">
+                        <div class="col-lg-6 col-12 mb-3">
+                            <label class="form-label" data-author-field="name">Nombre</label>
+                            <span aria-hidden="true">*</span>
+                            <input type="text" class="form-control"
+                                data-author-field="name" required>
+                        </div>
+
+                        <div class="col-lg-6 col-12 mb-3">
+                            <label class="form-label" data-author-field="affiliation">
+                                Afiliación
+                            </label>
+                            <input type="text" class="form-control" data-author-field="affiliation">
+                        </div>
+
+                        <div class="col-lg-6 col-12 mb-3">
+                            <label class="form-label" data-author-field="orcid">ORCID</label>
+                            <input type="text" class="form-control" data-author-field="orcid">
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-danger btn-sm" data-remove-author>
+                        Quitar autor
+                    </button>
+                </fieldset>
+            </template>
+        </div>
+    </section>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <section aria-labelledby="asignatura-files-heading">
+                <h2 class="h3 mb-3" id="asignatura-files-heading">Archivos de asignaturas</h2>
+
+                <div class="ps-4">
+                    <p class="text-muted" id="asignatura-file-help">
+                        Cada archivo <code>.json</code> debe contener una sola asignatura
+                        y ocupar como máximo 1 MiB. Puedes añadir varios archivos al mismo dataset.
+                    </p>
+
+                    <div id="asignatura-dropzone" class="mb-3" hidden>
+                        <div class="dz-message">
+                            <p class="mb-2">Arrastra aquí tus archivos JSON</p>
+                            <button type="button" class="btn btn-outline-secondary"
+                                    id="asignatura-elegir-archivos">
+                                Elegir archivos JSON
+                            </button>
+                        </div>
+                    </div>
+
+                    {{ form.archivos(hidden=true, required=false, accept=".json") }}
+
+                    {% for error in form.archivos.errors %}
+                        <p class="text-danger" role="alert">{{ error }}</p>
+                    {% endfor %}
+
+                    {{ form.submit(class_="btn btn-primary") }}
+                </div>
+            </section>
+        </div>
+    </div>
+</form>
 {% endblock %}
-
-{# This feature's script is declared with register_asset in __init__.py and
-   rendered by base_template.html, so there is no script tag here. #}
