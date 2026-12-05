@@ -32,6 +32,11 @@ class Asignatura(db.Model):
 
     dataset_id = db.Column(db.Integer, db.ForeignKey("asignatura_dataset.id"), nullable=False)
 
+    asignatura_file_id = db.Column(db.Integer,db.ForeignKey("asignatura_file.id",name="fk_asignatura_asignatura_file_id",),nullable=False,)
+    archivo = db.relationship("AsignaturaFile")
+
+    __table_args__ = (db.UniqueConstraint("asignatura_file_id",name="uq_asignatura_asignatura_file_id",),)
+
     codigo = db.Column(db.String(7), nullable=False)
     nombre = db.Column(db.String(255), nullable=False)
     curso = db.Column(db.Integer, nullable=False)
