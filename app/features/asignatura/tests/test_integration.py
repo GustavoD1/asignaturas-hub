@@ -3,7 +3,14 @@
 Drive the application through the Flask test client. The ``test_client``
 fixture from splent_framework rebuilds a clean DB per test for full isolation.
 """
+import io
+import json
 import pytest
+from zipfile import ZipFile
+
+from app import db
+from app.features.asignatura.models import AsignaturaDataset
+from app.features.dataset.models import DSMetaData
 
 
 pytestmark = pytest.mark.integration
@@ -32,3 +39,216 @@ def test_asignatura_index_responds_for_authenticated_users(test_client):
     response = test_client.get("/asignatura", follow_redirects=False)
 
     assert response.status_code == 200
+
+def _json_file(codigo, filename):
+    content = json.dumps(
+        {
+            "codigo": codigo,
+            "nombre": "Fundamentos de Programación",
+            "curso": 1,
+            "duracion": "A",
+            "creditos": 12.0,
+            "tipo_formacion": "FB",
+            "departamento": "Lenguajes y Sistemas Informáticos",
+            "profesores": ["Nombre Apellido"],
+            "url_ficha": "https://www.us.es/2050006",
+        }
+    ).encode("utf-8")
+    return io.BytesIO(content), filename
+
+
+def _dataset_form(title):
+    return {"title": title, "desc": "Descripción del dataset", "publication_type": "none"}
+
+
+@pytest.fixture
+def editable_dataset(test_client, tmp_path, monkeypatch):
+    monkeypatch.setenv("WORKING_DIR", str(tmp_path))
+    response = test_client.post(
+        "/signup/",
+        data={
+            "email": "edit-owner@example.com",
+            "password": "ownerpass",
+            "name": "Laura",
+            "surname": "Test",
+        },
+    )
+    assert response.status_code in (302, 303)
+
+    data = _dataset_form("Plan original")
+    data["authors-0-name"] = "Autora original"
+    data["archivos"] = [
+        _json_file("2050006", "primera.json"),
+        _json_file("2050007", "segunda.json"),
+    ]
+    response = test_client.post("/asignatura", data=data)
+    assert response.status_code == 303
+
+    with test_client.application.app_context():
+        dataset = db.session.execute(
+            db.select(AsignaturaDataset)
+            .join(AsignaturaDataset.ds_meta_data)
+            .where(DSMetaData.title == "Plan original")
+        ).scalar_one()
+        return dataset.id
+
+
+def _downloaded_subjects(client, dataset_id):
+    response = client.get(f"/asignatura/download/{dataset_id}")
+    try:
+        assert response.status_code == 200
+        with ZipFile(io.BytesIO(response.data)) as archive:
+            return {
+                name: json.loads(archive.read(name))["codigo"]
+                for name in archive.namelist()
+            }
+    finally:
+        response.close()
+
+
+def test_edit_metadata_keeps_existing_files(test_client, editable_dataset):
+    url = f"/asignatura/edit/{editable_dataset}"
+    page = test_client.get(url)
+    assert page.status_code == 200
+    assert "Plan original" in page.get_data(as_text=True)
+    assert "Autora original" in page.get_data(as_text=True)
+
+    data = _dataset_form("Plan actualizado")
+    data["authors-0-name"] = "Autora nueva"
+    response = test_client.post(url, data=data)
+    assert response.status_code == 303
+
+    page = test_client.get(url).get_data(as_text=True)
+    assert "Plan actualizado" in page
+    assert "Autora original" in page
+    assert "Autora nueva" not in page
+    assert _downloaded_subjects(test_client, editable_dataset) == {
+        "primera.json": "2050006",
+        "segunda.json": "2050007",
+    }
+
+
+def _stored_file_id(client, dataset_id, codigo):
+    with client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, dataset_id)
+        return next(
+            subject.asignatura_file_id
+            for subject in dataset.asignaturas
+            if subject.codigo == codigo
+        )
+
+
+def test_edit_adds_json_without_removing_existing_files(test_client, editable_dataset):
+    data = _dataset_form("Plan actualizado")
+    data["archivos"] = _json_file("2050008", "nueva.json")
+
+    response = test_client.post(f"/asignatura/edit/{editable_dataset}", data=data)
+
+    assert response.status_code == 303
+    assert _downloaded_subjects(test_client, editable_dataset) == {
+        "primera.json": "2050006",
+        "segunda.json": "2050007",
+        "nueva.json": "2050008",
+    }
+
+
+@pytest.mark.parametrize("add_replacement", [False, True])
+def test_edit_removes_only_selected_file(
+    test_client, editable_dataset, add_replacement
+):
+    remove_id = _stored_file_id(test_client, editable_dataset, "2050006")
+    data = _dataset_form("Plan actualizado")
+    data["remove_file_ids"] = str(remove_id)
+    expected = {"segunda.json": "2050007"}
+
+    if add_replacement:
+        data["archivos"] = _json_file("2050008", "nueva.json")
+        expected["nueva.json"] = "2050008"
+
+    response = test_client.post(f"/asignatura/edit/{editable_dataset}", data=data)
+
+    assert response.status_code == 303
+    assert _downloaded_subjects(test_client, editable_dataset) == expected
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert {subject.codigo for subject in dataset.asignaturas} == set(expected.values())
+
+
+def test_edit_rejects_file_id_from_another_dataset(test_client, editable_dataset):
+    data = _dataset_form("Otro plan")
+    data["archivos"] = _json_file("2050009", "otro.json")
+    assert test_client.post("/asignatura", data=data).status_code == 303
+
+    with test_client.application.app_context():
+        other_dataset = db.session.execute(
+            db.select(AsignaturaDataset)
+            .join(AsignaturaDataset.ds_meta_data)
+            .where(DSMetaData.title == "Otro plan")
+        ).scalar_one()
+        other_dataset_id = other_dataset.id
+
+    foreign_id = _stored_file_id(test_client, other_dataset_id, "2050009")
+    data = _dataset_form("Cambio rechazado")
+    data["remove_file_ids"] = str(foreign_id)
+
+    response = test_client.post(f"/asignatura/edit/{editable_dataset}", data=data)
+
+    assert response.status_code == 400
+    assert _downloaded_subjects(test_client, other_dataset_id) == {
+        "otro.json": "2050009",
+    }
+    assert _downloaded_subjects(test_client, editable_dataset) == {
+        "primera.json": "2050006",
+        "segunda.json": "2050007",
+    }
+
+
+def test_invalid_replacement_keeps_metadata_and_files(test_client, editable_dataset):
+    data = _dataset_form("Título que no debe guardarse")
+    data["archivos"] = [
+        _json_file("2050008", "valida.json"),
+        _json_file("123456", "invalida.json"),
+    ]
+    data["remove_file_ids"] = str(_stored_file_id(test_client, editable_dataset, "2050006"))
+    url = f"/asignatura/edit/{editable_dataset}"
+
+    response = test_client.post(url, data=data)
+    assert response.status_code == 400
+    assert "invalida.json" in response.get_data(as_text=True)
+
+    assert "Plan original" in test_client.get(url).get_data(as_text=True)
+    assert _downloaded_subjects(test_client, editable_dataset) == {
+        "primera.json": "2050006",
+        "segunda.json": "2050007",
+    }
+
+
+def test_other_user_cannot_edit_dataset(test_client, editable_dataset):
+    app = test_client.application
+    other_client = app.test_client()
+    url = f"/asignatura/edit/{editable_dataset}"
+
+    with app.app_context():
+        signup = other_client.post(
+            "/signup/",
+            data={
+                "email": "edit-other@example.com",
+                "password": "otherpass",
+                "name": "Otra",
+                "surname": "Persona",
+            },
+            follow_redirects=False,
+        )
+        assert signup.status_code in (302, 303)
+
+    with app.app_context():
+        response = other_client.get(url, follow_redirects=False)
+        assert response.status_code == 404
+
+    with app.app_context():
+        response = other_client.post(
+            url,
+            data=_dataset_form("Cambio ajeno"),
+            follow_redirects=False,
+        )
+        assert response.status_code == 404

@@ -48,3 +48,8 @@ class AsignaturaForm(FlaskForm):
 
     def get_authors(self):
         return [author.get_author() for author in self.authors]
+
+class AsignaturaEditForm(AsignaturaForm):
+    authors = None
+    archivos = MultipleFileField("Añadir archivos JSON")
+    submit = SubmitField("Guardar cambios")

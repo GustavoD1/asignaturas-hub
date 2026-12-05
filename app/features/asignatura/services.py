@@ -74,16 +74,20 @@ class AsignaturaService(BaseService):
 
         return archivos_validados, []
 
-    def create_from_form(self, form, user_id, archivos_validados):
+    def create_from_form(self, form, current_user, archivos_validados):
         dataset_folder = None
 
         try:
             metadata = DSMetaData(**form.get_dsmetadata())
-            metadata.authors = [
-                Author(**author_data) for author_data in form.get_authors()
-            ]
+            profile = current_user.profile
+            main_author = {
+                "name": f"{profile.surname}, {profile.name}",
+                "affiliation": profile.affiliation,
+                "orcid": profile.orcid,
+            }
+            metadata.authors = [Author(**data) for data in [main_author, *form.get_authors()]]
 
-            dataset = AsignaturaDataset(user_id=user_id, ds_meta_data=metadata)
+            dataset = AsignaturaDataset(user_id=current_user.id, ds_meta_data=metadata,)
             db.session.add(dataset)
 
             # Necesitamos el ID de la carpeta antes de confirmar la transacción.
@@ -110,43 +114,47 @@ class AsignaturaService(BaseService):
                     )
             raise
 
-    def update_from_form(self, dataset, form, archivos_validados):
+    def update_from_form(self, dataset, form, archivos_validados, remove_file_ids):
+        files_by_id = {archivo.id: archivo for archivo in dataset.asignatura_files}
+        remove_ids = set(remove_file_ids)
+
+        if not remove_ids.issubset(files_by_id):
+            raise AsignaturaValidationError(
+                "Alguno de los archivos seleccionados no pertenece a este dataset."
+            )
+
+        if len(files_by_id) - len(remove_ids) + len(archivos_validados) < 1:
+            raise AsignaturaValidationError(
+                "El dataset debe conservar al menos un archivo JSON."
+            )
+
+        subjects_by_file_id = {
+            subject.asignatura_file_id: subject for subject in dataset.asignaturas
+        }
+        folder = self._dataset_folder(dataset)
         written_paths = []
         previous_paths = []
 
         try:
-            metadata = dataset.ds_meta_data
             for field, value in form.get_dsmetadata().items():
-                setattr(metadata, field, value)
+                setattr(dataset.ds_meta_data, field, value)
 
-            previous_authors = list(metadata.authors)
-            metadata.authors = [
-                Author(**author_data) for author_data in form.get_authors()
-            ]
-            for author in previous_authors:
-                db.session.delete(author)
+            # Los autores se guardan al crear el dataset, igual que en UVL.
+            for file_id in remove_ids:
+                stored_file = files_by_id[file_id]
+                subject = subjects_by_file_id[file_id]
+                previous_paths.append(folder / stored_file.name)
+                dataset.asignaturas.remove(subject)
+                dataset.asignatura_files.remove(stored_file)
 
-            if archivos_validados:
-                folder = self._dataset_folder(dataset)
-                previous_paths = [
-                    folder / archivo.name for archivo in dataset.asignatura_files
-                ]
-
-                # delete-orphan elimina las filas anteriores dentro de la
-                # transacción. Los archivos antiguos siguen en disco hasta el commit.
-                dataset.asignaturas.clear()
-                dataset.asignatura_files.clear()
-
-                self._append_files(
-                    dataset, folder, archivos_validados, written_paths
-                )
-
+            self._append_files(dataset, folder, archivos_validados, written_paths)
             db.session.commit()
         except Exception:
             db.session.rollback()
             self._remove_files(written_paths)
             raise
 
+        # Los JSON anteriores se retiran después de confirmar los cambios.
         self._remove_files(previous_paths)
 
     def list_download_files(self, dataset):

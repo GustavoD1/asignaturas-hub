@@ -5,6 +5,8 @@ from app.features.asignatura import asignatura_bp
 from app.features.asignatura.forms import AsignaturaForm
 from app.features.asignatura.services import AsignaturaService
 from app.features.dataset.services import DSDownloadRecordService
+from app.features.asignatura.forms import AsignaturaEditForm, AsignaturaForm
+from app.features.asignatura.validators import AsignaturaValidationError
 
 from uuid import uuid4
 
@@ -46,7 +48,7 @@ def validate_upload():
     try:
         dataset_id = asignatura_service.create_from_form(
             form=form,
-            user_id=current_user.id,
+            current_user=current_user,
             archivos_validados=archivos_validados,
         )
     except Exception:
@@ -103,3 +105,64 @@ def download_dataset(dataset_id):
 
     DSDownloadRecordService().record_download(current_user, dataset_id, cookie)
     return response
+
+@asignatura_bp.route("/asignatura/edit/<int:dataset_id>", methods=["GET", "POST"])
+@login_required
+def edit_dataset(dataset_id):
+    dataset = asignatura_service.get_or_404(dataset_id)
+
+    if dataset.user_id != current_user.id:
+        abort(404)
+
+    metadata = dataset.ds_meta_data
+    if metadata.dataset_doi:
+        abort(409, description="Este dataset ya está publicado.")
+
+    form = AsignaturaEditForm(
+        data={
+            "title": metadata.title,
+            "desc": metadata.description,
+            "publication_type": metadata.publication_type.value,
+            "publication_doi": metadata.publication_doi,
+            "tags": metadata.tags,
+        }
+    )
+    archivos_actuales = asignatura_service.list_download_files(dataset)
+    marked_ids = set()
+
+    def render_edit(status=200, *, errores=()):
+        return render_template(
+            "asignatura/index.html",
+            form=form,
+            dataset=dataset,
+            archivos_actuales=archivos_actuales,
+            marked_ids=marked_ids,
+            errores=errores,
+        ), status
+
+    if request.method == "GET":
+        return render_edit()
+
+    try:
+        marked_ids = {int(value) for value in request.form.getlist("remove_file_ids")}
+    except ValueError:
+        return render_edit(400, errores=["La selección de archivos no es válida."])
+
+    if not form.validate_on_submit():
+        return render_edit(400)
+
+    archivos_validados, errores = asignatura_service.validate_upload(form.archivos.data or [])
+    if errores:
+        return render_edit(400, errores=errores)
+
+    try:
+        asignatura_service.update_from_form(dataset, form, archivos_validados, marked_ids)
+    except AsignaturaValidationError as error:
+        return render_edit(400, errores=[str(error)])
+    
+    except Exception:
+        current_app.logger.exception("Could not update asignatura dataset %s", dataset_id)
+        return render_edit(500, errores=["No se pudieron guardar los cambios."])
+
+    flash("Cambios guardados.", "asignatura-upload-success")
+    return redirect(url_for("asignatura.edit_dataset", dataset_id=dataset_id), code=303)
