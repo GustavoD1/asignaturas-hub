@@ -252,3 +252,59 @@ def test_other_user_cannot_edit_dataset(test_client, editable_dataset):
             follow_redirects=False,
         )
         assert response.status_code == 404
+
+def test_publish_resumes_existing_deposition(test_client, editable_dataset, monkeypatch):
+    from app.features.zenodo.services import ZenodoService
+
+    created = []
+    uploaded = []
+    published = []
+    doi = "10.0000/asignaturas.42"
+
+    def create_deposition(self, dataset, *, source_keyword):
+        assert source_keyword == "asignaturas"
+        assert dataset.ds_meta_data.title == "Plan original"
+        assert [author.name for author in dataset.ds_meta_data.authors] == [
+            "Test, Laura",
+            "Autora original",
+        ]
+        created.append(dataset.id)
+        return {"id": 42}
+
+    def upload_file(self, deposition_id, file_path, filename):
+        assert deposition_id == 42
+        assert file_path.is_file()
+        uploaded.append(filename)
+
+    def publish(self, deposition_id):
+        published.append(deposition_id)
+        if len(published) == 1:
+            raise RuntimeError("Temporary publication failure")
+        return {"doi": doi}
+
+    def get_deposition(self, deposition_id):
+        assert deposition_id == 42
+        return {"files": [{"filename": name} for name in uploaded]}
+
+    monkeypatch.setattr(ZenodoService, "create_new_deposition", create_deposition)
+    monkeypatch.setattr(ZenodoService, "upload_local_file", upload_file)
+    monkeypatch.setattr(ZenodoService, "publish_deposition", publish)
+    monkeypatch.setattr(ZenodoService, "get_deposition", get_deposition)
+
+    url = f"/asignatura/publish/{editable_dataset}"
+    assert test_client.post(url).status_code == 303
+
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id == 42
+        assert dataset.ds_meta_data.dataset_doi is None
+
+    assert test_client.post(url).status_code == 303
+
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.dataset_doi == doi
+
+    assert created == [editable_dataset]
+    assert sorted(uploaded) == ["primera.json", "segunda.json"]
+    assert published == [42, 42]

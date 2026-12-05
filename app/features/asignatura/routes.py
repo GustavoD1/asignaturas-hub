@@ -1,5 +1,6 @@
 from flask import current_app, flash, redirect, render_template, url_for, abort, send_file, request, make_response
 from flask_login import current_user, login_required
+from flask_wtf import FlaskForm
 
 from app.features.asignatura import asignatura_bp
 from app.features.asignatura.forms import AsignaturaForm
@@ -10,8 +11,6 @@ from app.features.asignatura.validators import AsignaturaValidationError
 
 from uuid import uuid4
 
-
-
 asignatura_service = AsignaturaService()
 
 
@@ -20,6 +19,33 @@ def render_upload_form(form, *, errores=()):
         "asignatura/index.html",
         form=form,
         errores=errores,
+    )
+
+
+def _publish_saved_dataset(dataset):
+    """Publica un dataset local desde la subida o la pantalla de edición."""
+    dataset_id = dataset.id
+
+    try:
+        doi = asignatura_service.publish_to_zenodo(dataset)
+    except AsignaturaValidationError as error:
+        flash(str(error), "asignatura-upload-error")
+    except Exception:
+        current_app.logger.exception(
+            "Could not publish asignatura dataset %s", dataset_id
+        )
+        flash(
+            "El dataset sigue guardado. La publicación está pendiente; "
+            "puedes reintentarla.",
+            "asignatura-upload-error",
+        )
+    else:
+        flash(f"Dataset publicado. DOI: {doi}", "asignatura-upload-success")
+        return redirect(url_for("asignatura.index"), code=303)
+
+    return redirect(
+        url_for("asignatura.edit_dataset", dataset_id=dataset_id),
+        code=303,
     )
 
 
@@ -61,11 +87,19 @@ def validate_upload():
             ],
         ), 500
 
+    # El dataset ya está guardado cuando empieza la publicación externa.
+    if form.publish.data:
+        dataset = asignatura_service.get_or_404(dataset_id)
+        return _publish_saved_dataset(dataset)
+
     flash(
         f"Dataset de asignaturas guardado (ID {dataset_id}).",
         "asignatura-upload-success",
     )
-    return redirect(url_for("asignatura.index"), code=303)
+    return redirect(
+        url_for("asignatura.edit_dataset", dataset_id=dataset_id),
+        code=303,
+    )
 
 
 @asignatura_bp.route("/asignatura/download/<int:dataset_id>", methods=["GET"])
@@ -106,6 +140,7 @@ def download_dataset(dataset_id):
     DSDownloadRecordService().record_download(current_user, dataset_id, cookie)
     return response
 
+
 @asignatura_bp.route("/asignatura/edit/<int:dataset_id>", methods=["GET", "POST"])
 @login_required
 def edit_dataset(dataset_id):
@@ -137,32 +172,67 @@ def edit_dataset(dataset_id):
             dataset=dataset,
             archivos_actuales=archivos_actuales,
             marked_ids=marked_ids,
+            publish_form=FlaskForm(),
             errores=errores,
         ), status
 
     if request.method == "GET":
         return render_edit()
 
+    # El borrador remoto debe seguir correspondiendo al dataset local.
+    if metadata.deposition_id is not None:
+        return render_edit(
+            409,
+            errores=[
+                "La publicación ya se ha iniciado. "
+                "Reinténtala antes de cambiar el dataset."
+            ],
+        )
+
     try:
-        marked_ids = {int(value) for value in request.form.getlist("remove_file_ids")}
+        marked_ids = {
+            int(value) for value in request.form.getlist("remove_file_ids")
+        }
     except ValueError:
         return render_edit(400, errores=["La selección de archivos no es válida."])
 
     if not form.validate_on_submit():
         return render_edit(400)
 
-    archivos_validados, errores = asignatura_service.validate_upload(form.archivos.data or [])
+    archivos_validados, errores = asignatura_service.validate_upload(
+        form.archivos.data or []
+    )
     if errores:
         return render_edit(400, errores=errores)
 
     try:
-        asignatura_service.update_from_form(dataset, form, archivos_validados, marked_ids)
+        asignatura_service.update_from_form(
+            dataset, form, archivos_validados, marked_ids
+        )
     except AsignaturaValidationError as error:
         return render_edit(400, errores=[str(error)])
-    
     except Exception:
-        current_app.logger.exception("Could not update asignatura dataset %s", dataset_id)
+        current_app.logger.exception(
+            "Could not update asignatura dataset %s", dataset_id
+        )
         return render_edit(500, errores=["No se pudieron guardar los cambios."])
 
     flash("Cambios guardados.", "asignatura-upload-success")
-    return redirect(url_for("asignatura.edit_dataset", dataset_id=dataset_id), code=303)
+    return redirect(
+        url_for("asignatura.edit_dataset", dataset_id=dataset_id),
+        code=303,
+    )
+
+
+@asignatura_bp.route("/asignatura/publish/<int:dataset_id>", methods=["POST"])
+@login_required
+def publish_dataset(dataset_id):
+    dataset = asignatura_service.get_or_404(dataset_id)
+
+    if dataset.user_id != current_user.id:
+        abort(404)
+
+    if not FlaskForm().validate_on_submit():
+        abort(400)
+
+    return _publish_saved_dataset(dataset)

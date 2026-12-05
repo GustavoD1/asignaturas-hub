@@ -35,7 +35,9 @@ class AsignaturaForm(FlaskForm):
         "Archivos JSON de asignaturas",
         validators=[FileRequired("Selecciona al menos un archivo JSON.")],
     )
-    submit = SubmitField("Guardar dataset")
+
+    submit = SubmitField("Guardar en local")
+    publish = SubmitField("Guardar y publicar en Zenodo")
 
     def get_dsmetadata(self):
         return {
@@ -53,3 +55,4 @@ class AsignaturaEditForm(AsignaturaForm):
     authors = None
     archivos = MultipleFileField("Añadir archivos JSON")
     submit = SubmitField("Guardar cambios")
+    publish = None

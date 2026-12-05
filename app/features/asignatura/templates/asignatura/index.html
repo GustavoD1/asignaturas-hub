@@ -283,9 +283,22 @@
                     {% endfor %}
 
                     {{ form.submit(class_="btn btn-primary") }}
+                    {% if dataset is not defined %}
+                        {{ form.publish(class_="btn btn-outline-primary") }}
+                    {% endif %}
                 </div>
             </section>
         </div>
     </div>
 </form>
+{% if dataset is defined and publish_form is defined %}
+    <form method="post"
+          action="{{ url_for('asignatura.publish_dataset', dataset_id=dataset.id) }}">
+        {{ publish_form.hidden_tag() }}
+        <button type="submit" class="btn btn-primary btn-asignatura-publicar">
+            {{ "Reintentar publicación" if dataset.ds_meta_data.deposition_id
+               else "Publicar en Zenodo" }}
+        </button>
+    </form>
+{% endif %}
 {% endblock %}

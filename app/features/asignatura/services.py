@@ -15,11 +15,9 @@ from werkzeug.utils import secure_filename
 from app import db
 from app.features.asignatura.models import Asignatura, AsignaturaDataset, AsignaturaFile
 from app.features.asignatura.repositories import AsignaturaRepository
-from app.features.asignatura.validators import (
-    AsignaturaValidationError,
-    validate_asignatura_json,
-)
+from app.features.asignatura.validators import (AsignaturaValidationError,validate_asignatura_json,)
 from app.features.dataset.models import Author, DSMetaData
+from app.features.zenodo.services import ZenodoService
 
 
 logger = logging.getLogger(__name__)
@@ -243,3 +241,57 @@ class AsignaturaService(BaseService):
                 path.unlink(missing_ok=True)
             except OSError:
                 logger.exception("Could not remove asignatura file %s", path)
+
+    
+    def publish_to_zenodo(self, dataset):
+        metadata = dataset.ds_meta_data
+        if metadata.dataset_doi:
+            return metadata.dataset_doi
+
+        folder = self._dataset_folder(dataset)
+        files = self.list_download_files(dataset)
+
+        # Detectamos archivos ausentes antes de crear un depósito externo.
+        if not files or any(not (folder / file.name).is_file() for file, _ in files):
+            raise AsignaturaValidationError(
+                "Faltan archivos del dataset. Revisa los JSON antes de publicar."
+            )
+
+        zenodo = ZenodoService()
+        try:
+            if metadata.deposition_id is None:
+                deposition = zenodo.create_new_deposition(
+                    dataset, source_keyword="asignaturas"
+                )
+                metadata.deposition_id = deposition["id"]
+                # Conservamos el ID para poder retomar el mismo depósito.
+                db.session.commit()
+            else:
+                deposition = zenodo.get_deposition(metadata.deposition_id)
+
+            deposition_id = metadata.deposition_id
+            doi = deposition.get("doi")
+
+            if not doi:
+                uploaded_names = {
+                    file.get("filename") or file.get("name")
+                    for file in deposition.get("files", [])
+                }
+                for file, visible_name in files:
+                    if visible_name not in uploaded_names:
+                        zenodo.upload_local_file(
+                            deposition_id, folder / file.name, visible_name
+                        )
+
+                published = zenodo.publish_deposition(deposition_id)
+                doi = published.get("doi") or zenodo.get_doi(deposition_id)
+
+            if not doi:
+                raise RuntimeError("Zenodo did not return a DOI after publication")
+
+            metadata.dataset_doi = doi
+            db.session.commit()
+            return doi
+        except Exception:
+            db.session.rollback()
+            raise
