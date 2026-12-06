@@ -1,6 +1,12 @@
-from splent_framework.services.BaseService import BaseService
+import math
+from datetime import timedelta
 
-from app.features.api_keys.repositories import ApiKeyRepository
+from flask import current_app
+from splent_framework.services.BaseService import BaseService
+from sqlalchemy.orm import Session
+
+from app import db
+from app.features.api_keys.repositories import ApiKeyRateLimitRepository, ApiKeyRepository
 from app.features.api_keys.security import (
     generate_api_key,
     hash_api_key,
@@ -62,3 +68,73 @@ class ApiKeyService(BaseService):
             return None
 
         return api_key
+
+
+class ApiKeyRateLimitService:
+    """Enforce an independent request limit for each API key."""
+
+    def __init__(self):
+        independent_session = Session(db.engine)
+
+        self.repository = ApiKeyRateLimitRepository(session=independent_session)
+
+    @property
+    def max_requests(self):
+        return int(current_app.config.get("API_KEY_RATE_LIMIT_MAX_REQUESTS", 60))
+
+    @property
+    def window_seconds(self):
+        return int(current_app.config.get("API_KEY_RATE_LIMIT_WINDOW_SECONDS", 60))
+
+    def consume_request(self, api_key_id):
+        """Consume one request if the API key has remaining quota."""
+        try:
+            api_key = self.repository.lock_api_key(api_key_id)
+
+            if api_key is None or api_key.revoked_at is not None:
+                raise ValueError("API key not found or revoked.")
+
+            now = utc_now_naive().replace(microsecond=0)
+
+            counter = self.repository.get_counter_for_update(api_key_id)
+
+            if counter is None:
+                counter = self.repository.create_counter(api_key_id, now)
+
+            elif (now - counter.window_start).total_seconds() >= self.window_seconds:
+                counter.request_count = 0
+                counter.window_start = now
+
+            if counter.request_count >= self.max_requests:
+                window_end = counter.window_start + timedelta(seconds=self.window_seconds)
+
+                retry_after = max(
+                    1,
+                    math.ceil((window_end - now).total_seconds()),
+                )
+
+                self.repository.session.rollback()
+
+                return {
+                    "allowed": False,
+                    "remaining": 0,
+                    "retry_after": retry_after,
+                }
+
+            counter.request_count += 1
+
+            remaining = self.max_requests - counter.request_count
+
+            self.repository.session.commit()
+
+            return {
+                "allowed": True,
+                "remaining": remaining,
+                "retry_after": 0,
+            }
+
+        except Exception:
+            self.repository.session.rollback()
+            raise
+        finally:
+            self.repository.session.close()

@@ -1,6 +1,6 @@
 from splent_framework.repositories.BaseRepository import BaseRepository
 
-from app.features.api_keys.models import ApiKey
+from app.features.api_keys.models import ApiKey, ApiKeyRateLimit
 
 
 class ApiKeyRepository(BaseRepository):
@@ -37,3 +37,32 @@ class ApiKeyRepository(BaseRepository):
         self.session.commit()
 
         return api_key
+
+
+class ApiKeyRateLimitRepository(BaseRepository):
+    def __init__(self, session=None):
+        super().__init__(ApiKeyRateLimit)
+
+        if session is not None:
+            self.session = session
+
+    def lock_api_key(self, api_key_id):
+        """Lock and refresh the API key row during rate limit updates."""
+        return self.session.query(ApiKey).filter_by(id=api_key_id).populate_existing().with_for_update().first()
+
+    def get_counter_for_update(self, api_key_id):
+        """Retrieve the counter using a locking read."""
+        return self.session.query(ApiKeyRateLimit).filter_by(api_key_id=api_key_id).with_for_update().first()
+
+    def create_counter(self, api_key_id, window_start):
+        """Create a counter without committing the transaction."""
+        counter = ApiKeyRateLimit(
+            api_key_id=api_key_id,
+            request_count=0,
+            window_start=window_start,
+        )
+
+        self.session.add(counter)
+        self.session.flush()
+
+        return counter

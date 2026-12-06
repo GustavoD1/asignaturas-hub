@@ -33,3 +33,27 @@ class ApiKey(db.Model):
     revoked_at = db.Column(db.DateTime, nullable=True)
 
     user = db.relationship("User", backref="api_keys")
+
+
+class ApiKeyRateLimit(db.Model):
+    """Track requests within the current window for each API key."""
+
+    __tablename__ = "api_key_rate_limit"
+
+    api_key_id = db.Column(
+        db.Integer,
+        db.ForeignKey("api_key.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    request_count = db.Column(
+        db.Integer,
+        nullable=False,
+        default=0,
+    )
+
+    window_start = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=utc_now_naive,
+    )
