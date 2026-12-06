@@ -13,6 +13,7 @@ pytestmark = pytest.mark.unit
 def protected_client(monkeypatch):
     app = Flask(__name__)
 
+    # Simulamos el servicio de autenticación.
     service = Mock()
     service.authenticate_key.return_value = None
 
@@ -21,6 +22,20 @@ def protected_client(monkeypatch):
         lambda: service,
     )
 
+    # Simulamos el servicio de rate limiting.
+    limiter = Mock()
+    limiter.consume_request.return_value = {
+        "allowed": True,
+        "remaining": 2,
+        "retry_after": 0,
+    }
+
+    monkeypatch.setattr(
+        "app.features.api_keys.decorators.ApiKeyRateLimitService",
+        lambda: limiter,
+    )
+
+    # Endpoint de prueba protegido.
     @app.get("/protected")
     @require_api_key("read:datasets")
     def protected():

@@ -70,6 +70,10 @@ class ApiKeyService(BaseService):
         return api_key
 
 
+class ApiKeyInactiveError(ValueError):
+    """Raised when an API key no longer exists or has been revoked."""
+
+
 class ApiKeyRateLimitService:
     """Enforce an independent request limit for each API key."""
 
@@ -92,7 +96,7 @@ class ApiKeyRateLimitService:
             api_key = self.repository.lock_api_key(api_key_id)
 
             if api_key is None or api_key.revoked_at is not None:
-                raise ValueError("API key not found or revoked.")
+                raise ApiKeyInactiveError("API key not found or revoked.")
 
             now = utc_now_naive().replace(microsecond=0)
 

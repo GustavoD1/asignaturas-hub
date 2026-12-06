@@ -5,8 +5,10 @@ from datetime import timedelta
 from threading import Barrier
 
 import pytest
+from flask import jsonify
 
 from app import db
+from app.features.api_keys.decorators import require_api_key
 from app.features.api_keys.models import ApiKeyRateLimit
 from app.features.api_keys.services import ApiKeyRateLimitService, ApiKeyService
 from app.features.auth.models import User, utc_now_naive
@@ -238,3 +240,51 @@ def test_rate_limit_does_not_commit_unrelated_changes(configured_app):
 
         # The rate limiter must not have committed this change.
         assert stored_user.email == "rate-transaction@example.com"
+
+
+def test_http_rate_limit_returns_429_with_retry_after(configured_app):
+    """A real API key must be blocked after exhausting its HTTP quota."""
+    with configured_app.app_context():
+        user = create_test_user("rate-http@example.com")
+
+        api_key, plain_key = ApiKeyService().create_key(
+            user_id=user.id,
+            name="HTTP rate limit test",
+            scopes=["read:datasets"],
+        )
+
+        api_key_id = api_key.id
+
+        @require_api_key("read:datasets")
+        def protected_endpoint():
+            return jsonify({"message": "Access granted"})
+
+        def make_request():
+            with configured_app.test_request_context(
+                "/test/protected",
+                headers={
+                    "Authorization": f"Bearer {plain_key}",
+                },
+            ):
+                return configured_app.make_response(protected_endpoint())
+
+        # The first three requests must be accepted.
+        for _ in range(3):
+            response = make_request()
+
+            assert response.status_code == 200
+
+        # The fourth request must be rejected.
+        blocked = make_request()
+
+        assert blocked.status_code == 429
+        assert blocked.get_json() == {"error": "API key rate limit exceeded."}
+
+        assert 1 <= int(blocked.headers["Retry-After"]) <= 60
+
+        # Verify that rejected requests do not increase the counter.
+        db.session.rollback()
+
+        counter = db.session.get(ApiKeyRateLimit, api_key_id)
+
+        assert counter.request_count == 3

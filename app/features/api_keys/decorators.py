@@ -3,11 +3,15 @@ from functools import wraps
 from flask import g, jsonify, request
 
 from app.features.api_keys.security import ALLOWED_SCOPES
-from app.features.api_keys.services import ApiKeyService
+from app.features.api_keys.services import (
+    ApiKeyInactiveError,
+    ApiKeyRateLimitService,
+    ApiKeyService,
+)
 
 
 def require_api_key(required_scope):
-    """Require a valid API key with the specified scope."""
+    """Require a valid API key, appropriate scope, and available quota."""
     if required_scope not in ALLOWED_SCOPES:
         raise ValueError("Invalid required API key scope.")
 
@@ -29,6 +33,17 @@ def require_api_key(required_scope):
 
             if required_scope not in api_key.scopes:
                 return jsonify({"error": "Insufficient API key permissions."}), 403
+
+            try:
+                rate_limit = ApiKeyRateLimitService().consume_request(api_key.id)
+            except ApiKeyInactiveError:
+                return jsonify({"error": "Missing or invalid API key."}), 401
+
+            if not rate_limit["allowed"]:
+                response = jsonify({"error": "API key rate limit exceeded."})
+                response.status_code = 429
+                response.headers["Retry-After"] = str(rate_limit["retry_after"])
+                return response
 
             g.api_key = api_key
 
