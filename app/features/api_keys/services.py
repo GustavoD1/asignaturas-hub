@@ -49,3 +49,16 @@ class ApiKeyService(BaseService):
             self.repository.save(api_key)
 
         return True
+
+    def authenticate_key(self, plain_key):
+        """Return the active API key or None if authentication fails."""
+        if not isinstance(plain_key, str) or not plain_key:
+            return None
+
+        key_hash = hash_api_key(plain_key)
+        api_key = self.repository.get_by_hash(key_hash)
+
+        if api_key is None or api_key.revoked_at is not None:
+            return None
+
+        return api_key
