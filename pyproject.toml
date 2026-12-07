@@ -18,6 +18,7 @@ features = [
     "team",
     "zenodo",
     "api_keys",
+    "asignatura",
 ]
 features_dev = [
     "webhook",

@@ -8,7 +8,7 @@ from flask_login import current_user
 from splent_framework.configuration.configuration import uploads_folder_name
 from splent_framework.services.BaseService import BaseService
 
-from app.features.dataset.models import DataSet
+from app.features.dataset.models import BaseDataset, DataSet
 from app.features.featuremodel.models import FeatureModel
 from app.features.zenodo.repositories import ZenodoRepository
 
@@ -131,7 +131,7 @@ class ZenodoService(BaseService):
             raise Exception("Failed to get depositions")
         return response.json()
 
-    def create_new_deposition(self, dataset: DataSet) -> dict:
+    def create_new_deposition(self, dataset: BaseDataset, *, source_keyword: str = "uvlhub") -> dict:
         """
         Create a new deposition in Zenodo.
 
@@ -160,7 +160,9 @@ class ZenodoService(BaseService):
                 for author in dataset.ds_meta_data.authors
             ],
             "keywords": (
-                ["uvlhub"] if not dataset.ds_meta_data.tags else dataset.ds_meta_data.tags.split(", ") + ["uvlhub"]
+                [source_keyword]
+                if not dataset.ds_meta_data.tags
+                else dataset.ds_meta_data.tags.split(", ") + [source_keyword]
             ),
             "access_right": "open",
             "license": "CC-BY-4.0",
@@ -186,17 +188,24 @@ class ZenodoService(BaseService):
         Returns:
             dict: The response in JSON format with the details of the uploaded file.
         """
-        uvl_filename = feature_model.fm_meta_data.uvl_filename
-        data = {"name": uvl_filename}
+        filename = feature_model.fm_meta_data.uvl_filename
         user_id = current_user.id if user is None else user.id
-        file_path = os.path.join(uploads_folder_name(), f"user_{str(user_id)}", f"dataset_{dataset.id}/", uvl_filename)
+        file_path = os.path.join(uploads_folder_name(), f"user_{user_id}", f"dataset_{dataset.id}", filename)
+        return self.upload_local_file(deposition_id, file_path, filename)
 
-        publish_url = f"{self.ZENODO_API_URL}/{deposition_id}/files"
+    def upload_local_file(self, deposition_id: int, file_path: str | os.PathLike, filename: str) -> dict:
+        url = f"{self.ZENODO_API_URL}/{deposition_id}/files"
         with open(file_path, "rb") as file:
-            response = requests.post(publish_url, params=self.params, data=data, files={"file": file})
+            response = requests.post(
+                url,
+                params=self.params,
+                data={"name": filename},
+                files={"file": file},
+            )
+
         if response.status_code != 201:
-            error_message = f"Failed to upload files. Error details: {response.json()}"
-            raise Exception(error_message)
+            raise RuntimeError(f"Failed to upload files. Error details: {response.text}")
+
         return response.json()
 
     def publish_deposition(self, deposition_id: int) -> dict:
