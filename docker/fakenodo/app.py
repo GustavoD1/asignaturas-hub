@@ -9,6 +9,7 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
     app = Flask(__name__)
     depositions = {}
     deposition_ids = count(1)
+    file_contents = {}
 
     @app.get("/health")
     def health():
@@ -49,7 +50,31 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
     def delete_deposition(deposition_id):
         if depositions.pop(deposition_id, None) is None:
             return jsonify({"message": "Deposition not found."}), 404
+        file_contents.pop(deposition_id, None) # para liberar el contenido asociado cuando se borre el depósito
         return "", 204
+
+    @app.post(f"{DEPOSITIONS_PATH}/<int:deposition_id>/files")
+    def upload_file(deposition_id):
+        deposition = depositions.get(deposition_id)
+        if deposition is None:
+            return jsonify({"message": "Deposition not found."}), 404
+
+        name = request.form.get("name", "").strip()
+        uploaded_file = request.files.get("file")
+        if not name or uploaded_file is None:
+            return jsonify({"message": "Expected multipart fields 'name' and 'file'."}), 400
+
+        contents = uploaded_file.read()
+        file_info = {"filename": name, "filesize": len(contents)}
+
+        files = file_contents.setdefault(deposition_id, {})
+        files[name] = contents
+        deposition["files"] = [
+            {"filename": filename, "filesize": len(data)}
+            for filename, data in files.items()
+        ]
+
+        return jsonify(file_info), 201
 
     return app
 

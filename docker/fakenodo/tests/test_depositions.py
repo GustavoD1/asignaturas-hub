@@ -1,4 +1,5 @@
 import unittest
+from io import BytesIO
 
 from app import create_app
 
@@ -55,3 +56,52 @@ class DepositionTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.client.get(DEPOSITIONS_URL).get_json(), [])
+
+    
+    def test_uploads_file_and_lists_it_on_the_deposition(self):
+        created = self.client.post(DEPOSITIONS_URL, json={})
+        self.assertEqual(created.status_code, 201)
+        deposition_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+        contents = b"features\n    Root\n"
+
+        response = self.client.post(
+            f"{deposition_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(contents), "local-name.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        expected_file = {"filename": "model.uvl", "filesize": len(contents)}
+        self.assertEqual(response.get_json(), expected_file)
+
+        response = self.client.get(deposition_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["files"], [expected_file])
+
+    def test_rejects_upload_without_file(self):
+        created = self.client.post(DEPOSITIONS_URL, json={})
+        deposition_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        response = self.client.post(
+            f"{deposition_url}/files",
+            data={"name": "model.uvl"},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get(deposition_url).get_json()["files"], [])
+
+    def test_rejects_upload_to_unknown_deposition(self):
+        response = self.client.post(
+            f"{DEPOSITIONS_URL}/999999/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(b"features\n    Root\n"), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 404)
