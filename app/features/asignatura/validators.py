@@ -13,9 +13,7 @@ class AsignaturaValidationError(ValueError):
 def validate_asignatura(data):
     """Valida un objeto de asignatura y devuelve sus datos."""
     if not isinstance(data, dict):
-        raise AsignaturaValidationError(
-            "El JSON debe contener un objeto de asignatura."
-        )
+        raise AsignaturaValidationError("El JSON debe contener un objeto de asignatura.")
 
     required_fields = {
         "codigo",
@@ -36,9 +34,7 @@ def validate_asignatura(data):
 
     codigo = data["codigo"]
     if not isinstance(codigo, str) or re.fullmatch(r"[0-9]{7}", codigo) is None:
-        raise AsignaturaValidationError(
-            "El código debe ser un texto de exactamente 7 cifras."
-        )
+        raise AsignaturaValidationError("El código debe ser un texto de exactamente 7 cifras.")
 
     text_fields = {
         "nombre": 255,
@@ -51,14 +47,10 @@ def validate_asignatura(data):
         value = data[field]
 
         if not isinstance(value, str) or not value.strip():
-            raise AsignaturaValidationError(
-                f"El campo '{field}' debe ser un texto no vacío."
-            )
+            raise AsignaturaValidationError(f"El campo '{field}' debe ser un texto no vacío.")
 
         if len(value) > max_length:
-            raise AsignaturaValidationError(
-                f"El campo '{field}' supera los {max_length} caracteres."
-            )
+            raise AsignaturaValidationError(f"El campo '{field}' supera los {max_length} caracteres.")
 
     if data["duracion"] not in DURACIONES:
         raise AsignaturaValidationError("La duración debe ser A, C1 o C2.")
@@ -71,22 +63,14 @@ def validate_asignatura(data):
         raise AsignaturaValidationError("El curso debe ser un número entero positivo.")
 
     creditos = data["creditos"]
-    if (
-        type(creditos) not in (int, float)
-        or creditos <= 0
-        or creditos > 1e308
-        or not math.isfinite(creditos)
-    ):
+    if type(creditos) not in (int, float) or creditos <= 0 or creditos > 1e308 or not math.isfinite(creditos):
         raise AsignaturaValidationError("Los créditos deben ser un número positivo y finito.")
 
     profesores = data["profesores"]
     if not isinstance(profesores, list):
         raise AsignaturaValidationError("Los profesores deben estar en una lista.")
 
-    if not all(
-        isinstance(profesor, str) and profesor.strip()
-        for profesor in profesores
-    ):
+    if not all(isinstance(profesor, str) and profesor.strip() for profesor in profesores):
         raise AsignaturaValidationError("Cada profesor debe ser un nombre no vacío.")
 
     url = data["url_ficha"]

@@ -5,7 +5,6 @@ import pytest
 
 from app.features.asignatura.services import AsignaturaService
 
-
 pytestmark = pytest.mark.unit
 
 

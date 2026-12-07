@@ -8,7 +8,7 @@ from flask_login import current_user
 from splent_framework.configuration.configuration import uploads_folder_name
 from splent_framework.services.BaseService import BaseService
 
-from app.features.dataset.models import DataSet, BaseDataset
+from app.features.dataset.models import BaseDataset, DataSet
 from app.features.featuremodel.models import FeatureModel
 from app.features.zenodo.repositories import ZenodoRepository
 
@@ -131,7 +131,7 @@ class ZenodoService(BaseService):
             raise Exception("Failed to get depositions")
         return response.json()
 
-    def create_new_deposition(self, dataset: BaseDataset, *, source_keyword: str = "uvlhub" ) -> dict:
+    def create_new_deposition(self, dataset: BaseDataset, *, source_keyword: str = "uvlhub") -> dict:
         """
         Create a new deposition in Zenodo.
 
@@ -190,14 +190,10 @@ class ZenodoService(BaseService):
         """
         filename = feature_model.fm_meta_data.uvl_filename
         user_id = current_user.id if user is None else user.id
-        file_path = os.path.join(
-            uploads_folder_name(), f"user_{user_id}", f"dataset_{dataset.id}", filename
-        )
+        file_path = os.path.join(uploads_folder_name(), f"user_{user_id}", f"dataset_{dataset.id}", filename)
         return self.upload_local_file(deposition_id, file_path, filename)
 
-    def upload_local_file(
-        self, deposition_id: int, file_path: str | os.PathLike, filename: str
-    ) -> dict:
+    def upload_local_file(self, deposition_id: int, file_path: str | os.PathLike, filename: str) -> dict:
         url = f"{self.ZENODO_API_URL}/{deposition_id}/files"
         with open(file_path, "rb") as file:
             response = requests.post(

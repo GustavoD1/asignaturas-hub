@@ -1,15 +1,14 @@
-from flask import current_app, flash, redirect, render_template, url_for, abort, send_file, request, make_response
+from uuid import uuid4
+
+from flask import abort, current_app, flash, make_response, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from flask_wtf import FlaskForm
 
 from app.features.asignatura import asignatura_bp
-from app.features.asignatura.forms import AsignaturaForm
-from app.features.asignatura.services import AsignaturaService
-from app.features.dataset.services import DSDownloadRecordService
 from app.features.asignatura.forms import AsignaturaEditForm, AsignaturaForm
+from app.features.asignatura.services import AsignaturaService
 from app.features.asignatura.validators import AsignaturaValidationError
-
-from uuid import uuid4
+from app.features.dataset.services import DSDownloadRecordService
 
 asignatura_service = AsignaturaService()
 
@@ -31,12 +30,9 @@ def _publish_saved_dataset(dataset):
     except AsignaturaValidationError as error:
         flash(str(error), "asignatura-upload-error")
     except Exception:
-        current_app.logger.exception(
-            "Could not publish asignatura dataset %s", dataset_id
-        )
+        current_app.logger.exception("Could not publish asignatura dataset %s", dataset_id)
         flash(
-            "El dataset sigue guardado. La publicación está pendiente; "
-            "puedes reintentarla.",
+            "El dataset sigue guardado. La publicación está pendiente; " "puedes reintentarla.",
             "asignatura-upload-error",
         )
     else:
@@ -62,9 +58,7 @@ def validate_upload():
     if not form.validate_on_submit():
         return render_upload_form(form), 400
 
-    archivos_validados, errores = asignatura_service.validate_upload(
-        form.archivos.data
-    )
+    archivos_validados, errores = asignatura_service.validate_upload(form.archivos.data)
     if errores:
         for error in errores:
             flash(error, "asignatura-upload-error")
@@ -79,13 +73,13 @@ def validate_upload():
         )
     except Exception:
         current_app.logger.exception("Could not save asignatura dataset")
-        return render_upload_form(
-            form,
-            errores=[
-                "No se pudo guardar el dataset. "
-                "Vuelve a seleccionar los JSON e inténtalo de nuevo."
-            ],
-        ), 500
+        return (
+            render_upload_form(
+                form,
+                errores=["No se pudo guardar el dataset. " "Vuelve a seleccionar los JSON e inténtalo de nuevo."],
+            ),
+            500,
+        )
 
     # El dataset ya está guardado cuando empieza la publicación externa.
     if form.publish.data:
@@ -113,9 +107,7 @@ def download_dataset(dataset_id):
     try:
         archive = asignatura_service.build_download_archive(dataset)
     except OSError:
-        current_app.logger.exception(
-            "Could not build archive for asignatura dataset %s", dataset_id
-        )
+        current_app.logger.exception("Could not build archive for asignatura dataset %s", dataset_id)
         abort(500, description="No se pudo preparar la descarga del dataset.")
 
     existing_cookie = request.cookies.get("download_cookie")
@@ -166,15 +158,18 @@ def edit_dataset(dataset_id):
     marked_ids = set()
 
     def render_edit(status=200, *, errores=()):
-        return render_template(
-            "asignatura/index.html",
-            form=form,
-            dataset=dataset,
-            archivos_actuales=archivos_actuales,
-            marked_ids=marked_ids,
-            publish_form=FlaskForm(),
-            errores=errores,
-        ), status
+        return (
+            render_template(
+                "asignatura/index.html",
+                form=form,
+                dataset=dataset,
+                archivos_actuales=archivos_actuales,
+                marked_ids=marked_ids,
+                publish_form=FlaskForm(),
+                errores=errores,
+            ),
+            status,
+        )
 
     if request.method == "GET":
         return render_edit()
@@ -183,38 +178,27 @@ def edit_dataset(dataset_id):
     if metadata.deposition_id is not None:
         return render_edit(
             409,
-            errores=[
-                "La publicación ya se ha iniciado. "
-                "Reinténtala antes de cambiar el dataset."
-            ],
+            errores=["La publicación ya se ha iniciado. " "Reinténtala antes de cambiar el dataset."],
         )
 
     try:
-        marked_ids = {
-            int(value) for value in request.form.getlist("remove_file_ids")
-        }
+        marked_ids = {int(value) for value in request.form.getlist("remove_file_ids")}
     except ValueError:
         return render_edit(400, errores=["La selección de archivos no es válida."])
 
     if not form.validate_on_submit():
         return render_edit(400)
 
-    archivos_validados, errores = asignatura_service.validate_upload(
-        form.archivos.data or []
-    )
+    archivos_validados, errores = asignatura_service.validate_upload(form.archivos.data or [])
     if errores:
         return render_edit(400, errores=errores)
 
     try:
-        asignatura_service.update_from_form(
-            dataset, form, archivos_validados, marked_ids
-        )
+        asignatura_service.update_from_form(dataset, form, archivos_validados, marked_ids)
     except AsignaturaValidationError as error:
         return render_edit(400, errores=[str(error)])
     except Exception:
-        current_app.logger.exception(
-            "Could not update asignatura dataset %s", dataset_id
-        )
+        current_app.logger.exception("Could not update asignatura dataset %s", dataset_id)
         return render_edit(500, errores=["No se pudieron guardar los cambios."])
 
     flash("Cambios guardados.", "asignatura-upload-success")

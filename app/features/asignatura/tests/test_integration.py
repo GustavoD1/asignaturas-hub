@@ -3,15 +3,16 @@
 Drive the application through the Flask test client. The ``test_client``
 fixture from splent_framework rebuilds a clean DB per test for full isolation.
 """
+
 import io
 import json
-import pytest
 from zipfile import ZipFile
+
+import pytest
 
 from app import db
 from app.features.asignatura.models import AsignaturaDataset
 from app.features.dataset.models import DSMetaData
-
 
 pytestmark = pytest.mark.integration
 
@@ -39,6 +40,7 @@ def test_asignatura_index_responds_for_authenticated_users(test_client):
     response = test_client.get("/asignatura", follow_redirects=False)
 
     assert response.status_code == 200
+
 
 def _json_file(codigo, filename):
     content = json.dumps(
@@ -86,9 +88,7 @@ def editable_dataset(test_client, tmp_path, monkeypatch):
 
     with test_client.application.app_context():
         dataset = db.session.execute(
-            db.select(AsignaturaDataset)
-            .join(AsignaturaDataset.ds_meta_data)
-            .where(DSMetaData.title == "Plan original")
+            db.select(AsignaturaDataset).join(AsignaturaDataset.ds_meta_data).where(DSMetaData.title == "Plan original")
         ).scalar_one()
         return dataset.id
 
@@ -98,10 +98,7 @@ def _downloaded_subjects(client, dataset_id):
     try:
         assert response.status_code == 200
         with ZipFile(io.BytesIO(response.data)) as archive:
-            return {
-                name: json.loads(archive.read(name))["codigo"]
-                for name in archive.namelist()
-            }
+            return {name: json.loads(archive.read(name))["codigo"] for name in archive.namelist()}
     finally:
         response.close()
 
@@ -131,11 +128,7 @@ def test_edit_metadata_keeps_existing_files(test_client, editable_dataset):
 def _stored_file_id(client, dataset_id, codigo):
     with client.application.app_context():
         dataset = db.session.get(AsignaturaDataset, dataset_id)
-        return next(
-            subject.asignatura_file_id
-            for subject in dataset.asignaturas
-            if subject.codigo == codigo
-        )
+        return next(subject.asignatura_file_id for subject in dataset.asignaturas if subject.codigo == codigo)
 
 
 def test_edit_adds_json_without_removing_existing_files(test_client, editable_dataset):
@@ -153,9 +146,7 @@ def test_edit_adds_json_without_removing_existing_files(test_client, editable_da
 
 
 @pytest.mark.parametrize("add_replacement", [False, True])
-def test_edit_removes_only_selected_file(
-    test_client, editable_dataset, add_replacement
-):
+def test_edit_removes_only_selected_file(test_client, editable_dataset, add_replacement):
     remove_id = _stored_file_id(test_client, editable_dataset, "2050006")
     data = _dataset_form("Plan actualizado")
     data["remove_file_ids"] = str(remove_id)
@@ -181,9 +172,7 @@ def test_edit_rejects_file_id_from_another_dataset(test_client, editable_dataset
 
     with test_client.application.app_context():
         other_dataset = db.session.execute(
-            db.select(AsignaturaDataset)
-            .join(AsignaturaDataset.ds_meta_data)
-            .where(DSMetaData.title == "Otro plan")
+            db.select(AsignaturaDataset).join(AsignaturaDataset.ds_meta_data).where(DSMetaData.title == "Otro plan")
         ).scalar_one()
         other_dataset_id = other_dataset.id
 
@@ -252,6 +241,7 @@ def test_other_user_cannot_edit_dataset(test_client, editable_dataset):
             follow_redirects=False,
         )
         assert response.status_code == 404
+
 
 def test_publish_resumes_existing_deposition(test_client, editable_dataset, monkeypatch):
     from app.features.zenodo.services import ZenodoService

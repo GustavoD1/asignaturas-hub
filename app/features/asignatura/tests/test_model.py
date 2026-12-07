@@ -1,12 +1,11 @@
 import pytest
 
-from app.features.dataset.models import BaseDataset
 from app.features.asignatura.models import (
-    AsignaturaDataset,
     Asignatura,
+    AsignaturaDataset,
     AsignaturaFile,
 )
-
+from app.features.dataset.models import BaseDataset
 
 pytestmark = pytest.mark.unit
 
@@ -86,18 +85,20 @@ def test_empty_dataset_file_metrics():
 def test_dataset_file_metrics():
     dataset = AsignaturaDataset()
 
-    dataset.asignatura_files.extend([
-        AsignaturaFile(
-            name="asignatura1.json",
-            checksum="checksum1",
-            size=1024,
-        ),
-        AsignaturaFile(
-            name="asignatura2.json",
-            checksum="checksum2",
-            size=2048,
-        ),
-    ])
+    dataset.asignatura_files.extend(
+        [
+            AsignaturaFile(
+                name="asignatura1.json",
+                checksum="checksum1",
+                size=1024,
+            ),
+            AsignaturaFile(
+                name="asignatura2.json",
+                checksum="checksum2",
+                size=2048,
+            ),
+        ]
+    )
 
     assert dataset.get_files_count() == 2
     assert dataset.get_file_total_size() == 3072

@@ -15,10 +15,12 @@ from werkzeug.utils import secure_filename
 from app import db
 from app.features.asignatura.models import Asignatura, AsignaturaDataset, AsignaturaFile
 from app.features.asignatura.repositories import AsignaturaRepository
-from app.features.asignatura.validators import (AsignaturaValidationError,validate_asignatura_json,)
+from app.features.asignatura.validators import (
+    AsignaturaValidationError,
+    validate_asignatura_json,
+)
 from app.features.dataset.models import Author, DSMetaData
 from app.features.zenodo.services import ZenodoService
-
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +87,10 @@ class AsignaturaService(BaseService):
             }
             metadata.authors = [Author(**data) for data in [main_author, *form.get_authors()]]
 
-            dataset = AsignaturaDataset(user_id=current_user.id, ds_meta_data=metadata,)
+            dataset = AsignaturaDataset(
+                user_id=current_user.id,
+                ds_meta_data=metadata,
+            )
             db.session.add(dataset)
 
             # Necesitamos el ID de la carpeta antes de confirmar la transacción.
@@ -117,18 +122,12 @@ class AsignaturaService(BaseService):
         remove_ids = set(remove_file_ids)
 
         if not remove_ids.issubset(files_by_id):
-            raise AsignaturaValidationError(
-                "Alguno de los archivos seleccionados no pertenece a este dataset."
-            )
+            raise AsignaturaValidationError("Alguno de los archivos seleccionados no pertenece a este dataset.")
 
         if len(files_by_id) - len(remove_ids) + len(archivos_validados) < 1:
-            raise AsignaturaValidationError(
-                "El dataset debe conservar al menos un archivo JSON."
-            )
+            raise AsignaturaValidationError("El dataset debe conservar al menos un archivo JSON.")
 
-        subjects_by_file_id = {
-            subject.asignatura_file_id: subject for subject in dataset.asignaturas
-        }
+        subjects_by_file_id = {subject.asignatura_file_id: subject for subject in dataset.asignaturas}
         folder = self._dataset_folder(dataset)
         written_paths = []
         previous_paths = []
@@ -193,14 +192,8 @@ class AsignaturaService(BaseService):
             raise
 
     def _dataset_folder(self, dataset):
-        return (
-            Path(os.getenv("WORKING_DIR", ""))
-            / "uploads"
-            / f"user_{dataset.user_id}"
-            / f"dataset_{dataset.id}"
-        )
+        return Path(os.getenv("WORKING_DIR", "")) / "uploads" / f"user_{dataset.user_id}" / f"dataset_{dataset.id}"
 
-    
     def _append_files(self, dataset, folder, archivos_validados, written_paths):
         for archivo in archivos_validados:
             datos = archivo.data
@@ -242,7 +235,6 @@ class AsignaturaService(BaseService):
             except OSError:
                 logger.exception("Could not remove asignatura file %s", path)
 
-    
     def publish_to_zenodo(self, dataset):
         metadata = dataset.ds_meta_data
         if metadata.dataset_doi:
@@ -253,16 +245,12 @@ class AsignaturaService(BaseService):
 
         # Detectamos archivos ausentes antes de crear un depósito externo.
         if not files or any(not (folder / file.name).is_file() for file, _ in files):
-            raise AsignaturaValidationError(
-                "Faltan archivos del dataset. Revisa los JSON antes de publicar."
-            )
+            raise AsignaturaValidationError("Faltan archivos del dataset. Revisa los JSON antes de publicar.")
 
         zenodo = ZenodoService()
         try:
             if metadata.deposition_id is None:
-                deposition = zenodo.create_new_deposition(
-                    dataset, source_keyword="asignaturas"
-                )
+                deposition = zenodo.create_new_deposition(dataset, source_keyword="asignaturas")
                 metadata.deposition_id = deposition["id"]
                 # Conservamos el ID para poder retomar el mismo depósito.
                 db.session.commit()
@@ -273,15 +261,10 @@ class AsignaturaService(BaseService):
             doi = deposition.get("doi")
 
             if not doi:
-                uploaded_names = {
-                    file.get("filename") or file.get("name")
-                    for file in deposition.get("files", [])
-                }
+                uploaded_names = {file.get("filename") or file.get("name") for file in deposition.get("files", [])}
                 for file, visible_name in files:
                     if visible_name not in uploaded_names:
-                        zenodo.upload_local_file(
-                            deposition_id, folder / file.name, visible_name
-                        )
+                        zenodo.upload_local_file(deposition_id, folder / file.name, visible_name)
 
                 published = zenodo.publish_deposition(deposition_id)
                 doi = published.get("doi") or zenodo.get_doi(deposition_id)

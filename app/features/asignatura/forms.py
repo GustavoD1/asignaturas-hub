@@ -15,10 +15,7 @@ class AsignaturaForm(FlaskForm):
     desc = TextAreaField("Descripción", validators=[DataRequired()])
     publication_type = SelectField(
         "Tipo de publicación",
-        choices=[
-            (item.value, item.name.replace("_", " ").title())
-            for item in PublicationType
-        ],
+        choices=[(item.value, item.name.replace("_", " ").title()) for item in PublicationType],
         default=PublicationType.NONE.value,
         validators=[DataRequired()],
     )
@@ -50,6 +47,7 @@ class AsignaturaForm(FlaskForm):
 
     def get_authors(self):
         return [author.get_author() for author in self.authors]
+
 
 class AsignaturaEditForm(AsignaturaForm):
     authors = None

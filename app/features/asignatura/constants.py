@@ -1,5 +1,5 @@
 # diccionario para hacer la conversión en la vista del acrónimo al nombre completo
-# y para la validación 
+# y para la validación
 
 DURACIONES = {
     "A": "Anual",
