@@ -18,7 +18,6 @@ from app.features.asignatura.validators import validate_asignatura_json
 from app.features.auth.models import User
 from app.features.dataset.models import DSMetaData
 
-
 EXAMPLE_FILES = sorted(EXAMPLES_DIR.glob("*.json"))
 
 
@@ -61,9 +60,11 @@ def test_seeder_creates_one_dataset_with_all_subjects(test_app, clean_database, 
     with test_app.app_context():
         _create_seed_owner()
         AsignaturaSeeder().run()
-        dataset = AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data).filter(
-            DSMetaData.dataset_doi == SEED_DEMO_DOI
-        ).one()
+        dataset = (
+            AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data)
+            .filter(DSMetaData.dataset_doi == SEED_DEMO_DOI)
+            .one()
+        )
         assert len(dataset.asignaturas) == EXPECTED_SUBJECTS
 
 
@@ -75,9 +76,11 @@ def test_seeder_is_idempotent(test_app, clean_database, tmp_path, monkeypatch):
         seeder = AsignaturaSeeder()
         seeder.run()
         seeder.run()
-        count = AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data).filter(
-            DSMetaData.dataset_doi == SEED_DEMO_DOI
-        ).count()
+        count = (
+            AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data)
+            .filter(DSMetaData.dataset_doi == SEED_DEMO_DOI)
+            .count()
+        )
         assert count == 1
 
 
@@ -87,9 +90,11 @@ def test_seeder_creates_matching_json_files(test_app, clean_database, tmp_path, 
     with test_app.app_context():
         owner = _create_seed_owner()
         AsignaturaSeeder().run()
-        dataset = AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data).filter(
-            DSMetaData.dataset_doi == SEED_DEMO_DOI
-        ).one()
+        dataset = (
+            AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data)
+            .filter(DSMetaData.dataset_doi == SEED_DEMO_DOI)
+            .one()
+        )
         files = list((tmp_path / "uploads" / f"user_{owner.id}" / f"dataset_{dataset.id}").glob("*.json"))
         assert len(files) == EXPECTED_SUBJECTS
 
@@ -100,9 +105,11 @@ def test_seeder_stores_correct_checksum(test_app, clean_database, tmp_path, monk
     with test_app.app_context():
         owner = _create_seed_owner()
         AsignaturaSeeder().run()
-        dataset = AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data).filter(
-            DSMetaData.dataset_doi == SEED_DEMO_DOI
-        ).one()
+        dataset = (
+            AsignaturaDataset.query.join(AsignaturaDataset.ds_meta_data)
+            .filter(DSMetaData.dataset_doi == SEED_DEMO_DOI)
+            .one()
+        )
         file_record = dataset.asignatura_files[0]
         data = (tmp_path / "uploads" / f"user_{owner.id}" / f"dataset_{dataset.id}" / file_record.name).read_bytes()
         assert hashlib.sha256(data).hexdigest() == file_record.checksum

@@ -1,6 +1,7 @@
+from flask import url_for
+
 from app.features.asignatura.models import AsignaturaDataset
 from app.features.dataset.models import UVLDataset
-from flask import url_for
 
 
 def serialize_explore_dataset(dataset):

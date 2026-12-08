@@ -1,6 +1,7 @@
 """HTTP integration tests for explore via the Flask test client."""
 
 from datetime import datetime
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -13,8 +14,6 @@ from app.features.asignatura.models import (
 from app.features.auth.models import User
 from app.features.dataset.models import Author, DataSet, DSMetaData, PublicationType
 from app.features.featuremodel.models import FeatureModel, FMMetaData
-from urllib.parse import urlsplit
-
 
 pytestmark = pytest.mark.integration
 
@@ -238,9 +237,7 @@ def test_search_returns_published_asignatura_dataset(
     assert payload[0]["download"] is None
 
     # Anonymous visitors cannot use the owner-only download endpoint.
-    download_response = test_client.get(
-        f"/asignatura/download/{dataset_id}"
-    )
+    download_response = test_client.get(f"/asignatura/download/{dataset_id}")
 
     assert download_response.status_code == 302
 

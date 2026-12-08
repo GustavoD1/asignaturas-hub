@@ -129,9 +129,7 @@ def subdomain_index(doi):
     # Save the cookie to the user's browser
     user_cookie = ds_view_record_service.create_cookie(dataset=dataset)
 
-    resp = make_response(
-        render_template(template_name, dataset=dataset)
-    )
+    resp = make_response(render_template(template_name, dataset=dataset))
 
     resp.set_cookie(
         "view_cookie",

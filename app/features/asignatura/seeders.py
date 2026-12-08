@@ -77,9 +77,7 @@ class AsignaturaSeeder(BaseSeeder):
             dataset_doi=SEED_DEMO_DOI,
             tags="universidad de sevilla,asignaturas,ingeniería del software,demo",
         )
-        dataset = AsignaturaDataset(
-            user_id=owner.id, ds_meta_data=metadata, created_at=datetime.now(timezone.utc)
-        )
+        dataset = AsignaturaDataset(user_id=owner.id, ds_meta_data=metadata, created_at=datetime.now(timezone.utc))
 
         repo_root = Path(__file__).resolve().parents[3]
         workdir = Path(os.getenv("WORKING_DIR") or repo_root)
