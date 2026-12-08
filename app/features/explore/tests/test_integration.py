@@ -13,6 +13,8 @@ from app.features.asignatura.models import (
 from app.features.auth.models import User
 from app.features.dataset.models import Author, DataSet, DSMetaData, PublicationType
 from app.features.featuremodel.models import FeatureModel, FMMetaData
+from urllib.parse import urlsplit
+
 
 pytestmark = pytest.mark.integration
 
@@ -206,6 +208,44 @@ def test_search_returns_published_asignatura_dataset(
 
     assert payload[0]["total_size_in_bytes"] == 256
 
-    # No public detail/download routes exist for Asignatura yet.
-    assert payload[0]["url"] is None
+    # Published subject datasets have a public detail page.
+    assert payload[0]["url"].endswith("/doi/10.1234/test-asignatura/")
+
+    # Public downloads are not available yet.
     assert payload[0]["download"] is None
+
+    # Follow the public detail link returned by Explore.
+    detail_path = urlsplit(payload[0]["url"]).path
+    detail_response = test_client.get(detail_path)
+
+    assert detail_response.status_code == 200
+
+    # Shared dataset metadata.
+    assert b"Software Subjects" in detail_response.data
+    assert b"Academic software engineering subjects" in detail_response.data
+
+    # Asignatura-specific academic information.
+    assert b"Subjects" in detail_response.data
+    assert b"1234567" in detail_response.data
+    assert b"Software Engineering" in detail_response.data
+    assert b"Computer Science" in detail_response.data
+    assert b"Test Professor" in detail_response.data
+
+    # UVL-specific controls should not appear.
+    assert b"Syntax check" not in detail_response.data
+
+    # The public detail page must not expose the private download.
+    assert payload[0]["download"] is None
+
+    # Anonymous visitors cannot use the owner-only download endpoint.
+    download_response = test_client.get(
+        f"/asignatura/download/{dataset_id}"
+    )
+
+    assert download_response.status_code == 302
+
+    # The public DOI must appear in the shared metadata.
+    assert b"/doi/10.1234/test-asignatura/" in detail_response.data
+
+    # The shared DOI copy button must be present exactly once.
+    assert detail_response.data.count(b'id="dataset_public_url"') == 1

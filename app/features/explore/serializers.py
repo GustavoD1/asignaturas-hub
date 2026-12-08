@@ -1,5 +1,6 @@
 from app.features.asignatura.models import AsignaturaDataset
 from app.features.dataset.models import UVLDataset
+from flask import url_for
 
 
 def serialize_explore_dataset(dataset):
@@ -24,7 +25,15 @@ def serialize_explore_dataset(dataset):
             "publication_doi": metadata.publication_doi,
             "dataset_doi": metadata.dataset_doi,
             "tags": metadata.tags.split(",") if metadata.tags else [],
-            "url": None,
+            "url": (
+                url_for(
+                    "dataset.subdomain_index",
+                    doi=metadata.dataset_doi,
+                    _external=True,
+                )
+                if metadata.dataset_doi
+                else None
+            ),
             "download": None,
             "zenodo": dataset.get_zenodo_url(),
             "files_count": dataset.get_files_count(),

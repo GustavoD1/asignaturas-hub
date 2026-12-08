@@ -298,3 +298,32 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
     assert created == [editable_dataset]
     assert sorted(uploaded) == ["primera.json", "segunda.json"]
     assert published == [42, 42]
+
+
+def test_other_user_cannot_download_dataset(test_client, editable_dataset):
+    app = test_client.application
+    other_client = app.test_client()
+
+    # Create and authenticate a different user.
+    with app.app_context():
+        signup = other_client.post(
+            "/signup/",
+            data={
+                "email": "download-other@example.com",
+                "password": "otherpass",
+                "name": "Otro",
+                "surname": "Usuario",
+            },
+            follow_redirects=False,
+        )
+
+        assert signup.status_code in (302, 303)
+
+    # A user must not be able to download another user's dataset.
+    with app.app_context():
+        response = other_client.get(
+            f"/asignatura/download/{editable_dataset}",
+            follow_redirects=False,
+        )
+
+        assert response.status_code == 404
