@@ -7,8 +7,6 @@ from app import db
 from app.features.auth.models import User, UserSession
 from app.features.auth.services import extract_client_ip, parse_user_agent
 
-pytestmark = pytest.mark.unit
-
 
 def _create_user(email="session_model@example.com"):
     user = User.query.filter_by(email=email).first()
@@ -21,6 +19,7 @@ def _create_user(email="session_model@example.com"):
     return user
 
 
+@pytest.mark.integration
 def test_user_session_creation_defaults(test_client):
     with test_client.application.app_context():
         user = _create_user()
@@ -39,6 +38,7 @@ def test_user_session_creation_defaults(test_client):
         assert user_session.user_id == user.id
 
 
+@pytest.mark.integration
 def test_user_session_token_must_be_unique(test_client):
     with test_client.application.app_context():
         user = _create_user("unique_tok@example.com")
@@ -63,15 +63,16 @@ def test_user_session_token_must_be_unique(test_client):
         db.session.rollback()
 
 
-def test_user_get_id_embeds_session_token(test_client):
-    with test_client.application.app_context():
-        user = _create_user("get_id@example.com")
-        assert user.get_id() == str(user.id)
+@pytest.mark.unit
+def test_user_get_id_embeds_session_token():
+    user = User(id=42, email="get_id@example.com")
+    assert user.get_id() == "42"
 
-        user.session_token = "abc987token"
-        assert user.get_id() == f"{user.id}:abc987token"
+    user.session_token = "abc987token"
+    assert user.get_id() == "42:abc987token"
 
 
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("ua_string", "expected_fragments"),
     [
@@ -94,6 +95,7 @@ def test_parse_user_agent(ua_string, expected_fragments):
         assert fragment.lower() in parsed.lower()
 
 
+@pytest.mark.unit
 def test_extract_client_ip_prefers_nginx_forwarded_for():
     req_with_proxy = SimpleNamespace(
         headers={"X-Forwarded-For": "203.0.113.42, 10.0.0.2"},
