@@ -5,6 +5,11 @@ from datetime import datetime
 import pytest
 
 from app import db
+from app.features.asignatura.models import (
+    Asignatura,
+    AsignaturaDataset,
+    AsignaturaFile,
+)
 from app.features.auth.models import User
 from app.features.dataset.models import Author, DataSet, DSMetaData, PublicationType
 from app.features.featuremodel.models import FeatureModel, FMMetaData
@@ -131,3 +136,76 @@ def test_search_without_a_json_body_behaves_like_an_unfiltered_search(test_app, 
         "Car Configurator",
         "Smart Home",
     ]
+
+
+def test_search_returns_published_asignatura_dataset(
+    test_app,
+    test_client,
+):
+    with test_app.app_context():
+        metadata = DSMetaData(
+            title="Software Subjects",
+            description="Academic software engineering subjects",
+            publication_type=PublicationType.JOURNAL_ARTICLE,
+            dataset_doi="10.1234/test-asignatura",
+            tags="software,education",
+        )
+
+        dataset = AsignaturaDataset(
+            user_id=_owner().id,
+            ds_meta_data=metadata,
+            created_at=datetime(2024, 6, 1),
+        )
+
+        stored_file = AsignaturaFile(
+            name="1234567.json",
+            checksum="a" * 64,
+            size=256,
+        )
+
+        subject = Asignatura(
+            archivo=stored_file,
+            codigo="1234567",
+            nombre="Software Engineering",
+            curso=4,
+            duracion="C1",
+            creditos=6,
+            tipo_formacion="OB",
+            departamento="Computer Science",
+            profesores=["Test Professor"],
+            url_ficha="https://example.com/subjects/1234567",
+        )
+
+        dataset.asignatura_files.append(stored_file)
+        dataset.asignaturas.append(subject)
+
+        db.session.add(dataset)
+        db.session.commit()
+
+        dataset_id = dataset.id
+
+    response = test_client.post(
+        "/explore",
+        json={"query": "Software"},
+    )
+
+    assert response.status_code == 200
+
+    payload = response.get_json()
+
+    assert len(payload) == 1
+    assert payload[0]["id"] == dataset_id
+    assert payload[0]["title"] == "Software Subjects"
+    assert payload[0]["description"] == ("Academic software engineering subjects")
+    assert payload[0]["tags"] == ["software", "education"]
+    assert payload[0]["dataset_type"] == "asignatura"
+
+    assert payload[0]["publication_type"] == "Journal Article"
+
+    assert payload[0]["files_count"] == 1
+
+    assert payload[0]["total_size_in_bytes"] == 256
+
+    # No public detail/download routes exist for Asignatura yet.
+    assert payload[0]["url"] is None
+    assert payload[0]["download"] is None
