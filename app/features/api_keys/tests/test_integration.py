@@ -4,6 +4,7 @@ from app import db
 from app.features.api_keys.models import ApiKey
 from app.features.api_keys.security import hash_api_key
 from app.features.auth.repositories import UserRepository
+from app.features.auth.services import UserSessionService
 
 pytestmark = pytest.mark.integration
 
@@ -30,8 +31,14 @@ def make_api_key(user_id, key_hash):
 
 
 def login_as(client, user):
+    user_session = UserSessionService().create_session(
+        user_id=user.id,
+        user_agent="pytest-client",
+        ip_address="127.0.0.1",
+    )
+    user.session_token = user_session.session_token
     with client.session_transaction() as session:
-        session["_user_id"] = str(user.id)
+        session["_user_id"] = user.get_id()
         session["_fresh"] = True
 
 
