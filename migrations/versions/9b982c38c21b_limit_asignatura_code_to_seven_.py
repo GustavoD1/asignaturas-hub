@@ -5,8 +5,8 @@ Revises: db86f9858eb6
 Create Date: 2026-12-01 19:15:32.946998
 
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.

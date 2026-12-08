@@ -3,7 +3,12 @@ from flask_login import current_user, login_user, logout_user
 
 from app.features.auth import auth_bp
 from app.features.auth.forms import LoginForm, SignupForm
-from app.features.auth.services import AuthenticationService, AuthRateLimitService
+from app.features.auth.services import (
+    AuthenticationService,
+    AuthRateLimitService,
+    UserSessionService,
+    extract_client_ip,
+)
 from app.features.profile.services import UserProfileService
 
 authentication_service = AuthenticationService()
@@ -53,7 +58,10 @@ def show_signup_form():
         # Tracking successful signup to rate limit signups spams
         rate_limit_service.record_attempt(email, ip_address, action="signup")
         user = authentication_service.create_with_profile(**form.data)
-        login_user(user, remember=True)
+
+        # Sign up with session
+        _start_tracked_session(user, remember=True)
+
         return redirect(url_for("public.index"))
 
     return render_template("auth/signup_form.html", form=form, rate_limit=rate_limit), 200
@@ -87,6 +95,12 @@ def login():
         if form.validate_on_submit():
             if authentication_service.login(email, form.password.data):
                 rate_limit_service.reset_rate_limit(email, ip_address, action="login")
+                remember = (
+                    bool(form.remember.data)
+                    if hasattr(form, "remember")
+                    else bool(request.form.get("remember"))
+                )
+                _start_tracked_session(current_user._get_current_object(), remember=remember)
                 return redirect(url_for("public.index"))
 
             # 3. Record failure for BOTH existing and non-existent emails
@@ -97,5 +111,21 @@ def login():
 
 @auth_bp.route("/logout")
 def logout():
+    if current_user.is_authenticated:
+        user_session_service.revoke_by_token(getattr(current_user, "session_token", None))
+
     logout_user()
     return redirect(url_for("public.index"))
+
+
+user_session_service = UserSessionService()
+
+
+def _start_tracked_session(user, remember: bool = False) -> None:
+    user_session = user_session_service.create_session(
+        user_id=user.id,
+        user_agent=request.headers.get("User-Agent"),
+        ip_address=extract_client_ip(request),
+    )
+    user.session_token = user_session.session_token
+    login_user(user, remember=remember)
