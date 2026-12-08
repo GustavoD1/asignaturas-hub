@@ -1,0 +1,16 @@
+{
+  "codigo": "2050008",
+  "nombre": "Estadística",
+  "curso": 1,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "ESTADÍSTICA E INVESTIGACIÓN OPERATIVA",
+  "profesores": [
+    "DAVID GALVEZ RUIZ",
+    "IGNACIO ROLDAN BOCANEGRA",
+    "ISABEL CARLOTA REYMUNDO DOMINGUEZ",
+    "PABLO JOSE GERLACH MENA"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050008"
+}

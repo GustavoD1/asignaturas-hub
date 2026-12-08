@@ -1,0 +1,20 @@
+{
+  "codigo": "2050007",
+  "nombre": "Álgebra Lineal y Numérica",
+  "curso": 1,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "ANTONIO JESUS CAÑETE MARTIN",
+    "BEATRIZ SILVA GALLARDO",
+    "JOSE MANUEL JIMENEZ COBANO",
+    "JUAN CARLOS DANA JIMENEZ",
+    "LUISA MARIA CAMACHO SANTANA",
+    "MANUEL JESUS SOTO PRIETO",
+    "OLVIDO DELGADO GARRIDO",
+    "PILAR GOMEZ-CAMINERO TELLEZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050007"
+}

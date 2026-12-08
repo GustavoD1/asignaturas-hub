@@ -1,0 +1,11 @@
+{
+  "codigo": "2050044",
+  "nombre": "Teledetección",
+  "curso": 4,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": ["ALEJANDRO MILLAN CALDERON"],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050044"
+}

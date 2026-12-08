@@ -1,0 +1,11 @@
+{
+  "codigo": "2050029",
+  "nombre": "Aplicaciones de Soft Computing",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "ELECTRÓNICA Y ELECTROMAGNETISMO",
+  "profesores": ["JAMES BRIAN ROMAINE", "MARIA ILUMINADA BATURONE CASTILLO"],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050029"
+}

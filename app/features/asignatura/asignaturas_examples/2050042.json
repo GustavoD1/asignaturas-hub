@@ -1,0 +1,11 @@
+{
+  "codigo": "2050042",
+  "nombre": "Procesamiento de Imágenes Digitales",
+  "curso": 4,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": ["MARIA JOSE JIMENEZ RODRIGUEZ", "PILAR GOMEZ-CAMINERO TELLEZ"],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050042"
+}

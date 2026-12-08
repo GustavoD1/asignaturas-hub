@@ -1,0 +1,11 @@
+{
+  "codigo": "2050036",
+  "nombre": "Tecnología, Informática y Sociedad",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": ["JUAN IGNACIO GUERRERO ALONSO", "MARÍA GLORIA MIRO AMARANTE"],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050036"
+}

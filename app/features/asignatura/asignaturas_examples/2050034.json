@@ -1,0 +1,11 @@
+{
+  "codigo": "2050034",
+  "nombre": "Métodos Cuantitativos de Gestión",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "ORGANIZACIÓN INDUSTRIAL Y GESTIÓN DE EMPRESAS I",
+  "profesores": ["IGNACIO EGUIA SALINAS", "JOSE CARLOS MOLINA GOMEZ"],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050034"
+}

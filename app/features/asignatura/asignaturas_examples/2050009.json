@@ -1,0 +1,23 @@
+{
+  "codigo": "2050009",
+  "nombre": "Estructura de Computadores",
+  "curso": 1,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": [
+    "ALBERTO OLMO FERNANDEZ",
+    "ALEJANDRO MILLAN CALDERON",
+    "DAVID GUERRERO MARTOS",
+    "FRANCISCO PEREZ GARCIA",
+    "GEMMA SANCHEZ ANTON",
+    "JESUS DAVID BARRIONUEVO VALLECILLO",
+    "JORGE JUAN CHICO",
+    "MANUEL MERINO MONGE",
+    "MARIA DEL PILAR PARRA FERNANDEZ",
+    "NOELIA NAVARRO MORENO",
+    "PAULINO RUIZ DE CLAVIJO VAZQUEZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050009"
+}

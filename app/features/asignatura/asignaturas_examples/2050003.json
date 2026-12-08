@@ -1,0 +1,23 @@
+{
+  "codigo": "2050003",
+  "nombre": "Circuitos Electrónicos Digitales",
+  "curso": 1,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": [
+    "ALEJANDRO MILLAN CALDERON",
+    "ANDREEA MADALINA OPRESCU POPESCU",
+    "DAVID GUERRERO MARTOS",
+    "FRANCISCO PEREZ GARCIA",
+    "GEMMA SANCHEZ ANTON",
+    "JESUS DAVID BARRIONUEVO VALLECILLO",
+    "JORGE JUAN CHICO",
+    "MARIA DEL PILAR PARRA FERNANDEZ",
+    "MARIA ZAMORA LORENCE",
+    "NATALIA MORENO NARANJO",
+    "SANTIAGO JOAQUIN FERNANDEZ SCAGLIUSI"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050003"
+}

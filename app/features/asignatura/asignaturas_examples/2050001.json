@@ -1,0 +1,26 @@
+{
+  "codigo": "2050001",
+  "nombre": "Fundamentos de Programación",
+  "curso": 1,
+  "duracion": "A",
+  "creditos": 12.0,
+  "tipo_formacion": "FB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ALFONSO MARIA DE BENGOA DIAZ",
+    "ANTONIA MARIA REINA QUINTERO",
+    "BEATRIZ PONTES BALANZA",
+    "CRISTINA RUBIO ESCUDERO",
+    "DANIEL MATEOS GARCIA",
+    "DAVID FELIPE BENAVIDES CUEVAS",
+    "JESUS MORENO LEON",
+    "JORGE GARCIA GUTIERREZ",
+    "JOSE ANGEL GALINDO DUARTE",
+    "JOSE ENRIQUE SANCHEZ LOPEZ",
+    "MARÍA DOLORES ACUÑA GARRIDO",
+    "NICOLAS SANCHEZ GOMEZ",
+    "OCTAVIO MARTIN DIAZ",
+    "PATRICIA JIMENEZ AGUIRRE"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050001"
+}
