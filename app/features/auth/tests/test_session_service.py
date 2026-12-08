@@ -103,10 +103,7 @@ def test_touch_session_throttles_database_writes(test_client):
         session_row = service.create_session(user.id, "Chrome/131.0", "203.0.113.20")
 
         # Simulate a recent timestamp 30 seconds ago (within 300s throttle window)
-        recent_time = (
-            datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
-            - timedelta(seconds=30)
-        )
+        recent_time = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) - timedelta(seconds=30)
         session_row.last_active_at = recent_time
         db.session.commit()
 
@@ -119,10 +116,7 @@ def test_touch_session_throttles_database_writes(test_client):
         assert session_row.last_active_at == recent_time
 
         # Simulate an older timestamp 10 minutes ago (outside 300s throttle window)
-        stale_time = (
-            datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
-            - timedelta(minutes=10)
-        )
+        stale_time = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) - timedelta(minutes=10)
         session_row.last_active_at = stale_time
         db.session.commit()
 

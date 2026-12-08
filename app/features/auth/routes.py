@@ -95,11 +95,7 @@ def login():
         if form.validate_on_submit():
             if authentication_service.login(email, form.password.data):
                 rate_limit_service.reset_rate_limit(email, ip_address, action="login")
-                remember = (
-                    bool(form.remember.data)
-                    if hasattr(form, "remember")
-                    else bool(request.form.get("remember"))
-                )
+                remember = bool(form.remember.data) if hasattr(form, "remember") else bool(request.form.get("remember"))
                 _start_tracked_session(current_user._get_current_object(), remember=remember)
                 return redirect(url_for("public.index"))
 

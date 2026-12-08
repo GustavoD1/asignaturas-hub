@@ -290,15 +290,9 @@ class UserSessionService:
         return user_session
 
     def get_user_sessions(self, user_id: int) -> list[UserSession]:
-        return (
-            UserSession.query.filter_by(user_id=user_id)
-            .order_by(UserSession.last_active_at.desc())
-            .all()
-        )
+        return UserSession.query.filter_by(user_id=user_id).order_by(UserSession.last_active_at.desc()).all()
 
-    def get_by_user_and_token(
-        self, user_id: int, session_token: str
-    ) -> UserSession | None:
+    def get_by_user_and_token(self, user_id: int, session_token: str) -> UserSession | None:
         return UserSession.query.filter_by(
             user_id=user_id,
             session_token=session_token,
@@ -320,9 +314,7 @@ class UserSessionService:
         if not session_token:
             return False
 
-        user_session = UserSession.query.filter_by(
-            session_token=session_token
-        ).first()
+        user_session = UserSession.query.filter_by(session_token=session_token).first()
         if not user_session:
             return False
 
@@ -330,27 +322,19 @@ class UserSessionService:
         db.session.commit()
         return True
 
-    def revoke_other_sessions(
-        self, user_id: int, current_session_token: str
-    ) -> int:
-        deleted_count = (
-            UserSession.query.filter(
-                UserSession.user_id == user_id,
-                UserSession.session_token != current_session_token,
-            ).delete(synchronize_session=False)
-        )
+    def revoke_other_sessions(self, user_id: int, current_session_token: str) -> int:
+        deleted_count = UserSession.query.filter(
+            UserSession.user_id == user_id,
+            UserSession.session_token != current_session_token,
+        ).delete(synchronize_session=False)
         db.session.commit()
         return deleted_count
 
-    def touch_session(
-        self, session_token: str | None, min_interval_seconds: int = 300
-    ) -> bool:
+    def touch_session(self, session_token: str | None, min_interval_seconds: int = 300) -> bool:
         if not session_token:
             return False
 
-        user_session = UserSession.query.filter_by(
-            session_token=session_token
-        ).first()
+        user_session = UserSession.query.filter_by(session_token=session_token).first()
         if not user_session:
             return False
 
