@@ -11,6 +11,7 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
     depositions = {}
     deposition_ids = count(1)
     file_contents = {}
+    version_sources = {} #registro que relaciona cada borrador con la versión de la que parte
 
     @app.get("/health") # para comprobar que fakenodo está funcionando 
     def health():
@@ -53,9 +54,16 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
 
     @app.delete(f"{DEPOSITIONS_PATH}/<int:deposition_id>")
     def delete_deposition(deposition_id):
-        if depositions.pop(deposition_id, None) is None:
+        deposition = depositions.get(deposition_id)
+        if deposition is None:
             return jsonify({"message": "Deposition not found."}), 404
-        file_contents.pop(deposition_id, None) # para liberar el contenido asociado cuando se borre el depósito
+
+        if deposition["submitted"]:
+            return jsonify({"message": "Published depositions cannot be deleted."}), 409
+
+        del depositions[deposition_id]
+        file_contents.pop(deposition_id, None)
+        version_sources.pop(deposition_id, None)
         return "", 204
 
     @app.post(f"{DEPOSITIONS_PATH}/<int:deposition_id>/files")
@@ -63,6 +71,9 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
         deposition = depositions.get(deposition_id)
         if deposition is None:
             return jsonify({"message": "Deposition not found."}), 404
+
+        if deposition["submitted"]:
+            return jsonify({"message": "Create a version draft to change published files."}), 409
 
         name = request.form.get("name", "").strip()
         uploaded_file = request.files.get("file")
@@ -84,13 +95,16 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
 
     @app.post(f"{DEPOSITIONS_PATH}/<int:deposition_id>/actions/publish")
     def publish_deposition(deposition_id):
-        """
-            Busca el depósito, lee el nombre y el archivo del formulario, guarda su contenido y actualiza la lista de archivos del depósito. 
-            Devuelve 201 con el nombre y el tamaño.
-        """
         deposition = depositions.get(deposition_id)
         if deposition is None:
             return jsonify({"message": "Deposition not found."}), 404
+
+        if deposition["submitted"]:
+            return jsonify(deposition), 202
+
+        source_id = version_sources.get(deposition_id)
+        if source_id is not None and file_contents[deposition_id] == file_contents.get(source_id, {}):
+            return jsonify({"message": "Change at least one file before publishing a new version."}), 409
 
         deposition.setdefault("doi", f"10.0000/fakenodo.{deposition_id}")
         deposition.setdefault("conceptdoi", f"10.0000/fakenodo.concept.{deposition_id}")
@@ -134,6 +148,7 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
         }
         depositions[draft_id] = draft
         file_contents[draft_id] = file_contents.get(deposition_id, {}).copy()
+        version_sources[draft_id] = deposition_id
 
         response = dict(deposition)
         response["links"] = {

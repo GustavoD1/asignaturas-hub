@@ -315,3 +315,93 @@ class DepositionTests(unittest.TestCase):
         response = self.client.post(f"{DEPOSITIONS_URL}/999999/actions/newversion")
 
         self.assertEqual(response.status_code, 404)
+
+    def test_publishes_changed_files_with_new_doi_and_preserves_previous_version(self):
+        created = self.client.post(DEPOSITIONS_URL, json={})
+        self.assertEqual(created.status_code, 201)
+        original_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        original_contents = b"features\n    Root\n"
+        changed_contents = b"features\n    Main\n"
+        self.assertEqual(len(original_contents), len(changed_contents))
+
+        uploaded = self.client.post(
+            f"{original_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(original_contents), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(uploaded.status_code, 201)
+
+        published = self.client.post(f"{original_url}/actions/publish")
+        self.assertEqual(published.status_code, 202)
+        original = published.get_json()
+
+        blocked_upload = self.client.post(
+            f"{original_url}/files",
+            data={
+                "name": "another.uvl",
+                "file": (BytesIO(changed_contents), "another.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(blocked_upload.status_code, 409)
+
+        version = self.client.post(f"{original_url}/actions/newversion")
+        self.assertEqual(version.status_code, 201)
+        draft_url = version.get_json()["links"]["latest_draft"]
+
+        replacement = self.client.post(
+            f"{draft_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(changed_contents), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(replacement.status_code, 201)
+
+        published_version = self.client.post(f"{draft_url}/actions/publish")
+        self.assertEqual(published_version.status_code, 202)
+        new_version = published_version.get_json()
+
+        self.assertTrue(new_version["submitted"])
+        self.assertNotEqual(new_version["doi"], original["doi"])
+        self.assertEqual(new_version["conceptdoi"], original["conceptdoi"])
+        self.assertEqual(new_version["files"], [replacement.get_json()])
+
+        self.assertEqual(self.client.delete(original_url).status_code, 409)
+
+        retrieved_original = self.client.get(original_url)
+        self.assertEqual(retrieved_original.status_code, 200)
+        self.assertEqual(retrieved_original.get_json(), original)
+
+        retrieved_version = self.client.get(draft_url)
+        self.assertEqual(retrieved_version.status_code, 200)
+        self.assertEqual(retrieved_version.get_json(), new_version)
+
+    def test_rejects_version_publication_after_metadata_only_change(self):
+        created = self.client.post(DEPOSITIONS_URL, json={"metadata": {"title": "Original"}})
+        self.assertEqual(created.status_code, 201)
+        original_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        published = self.client.post(f"{original_url}/actions/publish")
+        self.assertEqual(published.status_code, 202)
+        original = published.get_json()
+
+        version = self.client.post(f"{original_url}/actions/newversion")
+        self.assertEqual(version.status_code, 201)
+        draft_url = version.get_json()["links"]["latest_draft"]
+
+        updated = self.client.put(draft_url, json={"metadata": {"title": "Updated"}})
+        self.assertEqual(updated.status_code, 200)
+
+        rejected = self.client.post(f"{draft_url}/actions/publish")
+        self.assertEqual(rejected.status_code, 409)
+
+        draft = self.client.get(draft_url).get_json()
+        self.assertFalse(draft["submitted"])
+        self.assertNotIn("doi", draft)
+        self.assertEqual(self.client.get(original_url).get_json(), original)
