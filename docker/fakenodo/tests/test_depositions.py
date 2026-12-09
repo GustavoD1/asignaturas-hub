@@ -1,0 +1,169 @@
+import unittest
+from io import BytesIO
+
+from app import create_app
+
+DEPOSITIONS_URL = "/api/deposit/depositions"
+
+
+class DepositionTests(unittest.TestCase):
+    def setUp(self):
+        app = create_app()
+        app.config["TESTING"] = True
+        self.client = app.test_client()
+
+    def test_lists_no_depositions_initially(self):
+        response = self.client.get(DEPOSITIONS_URL)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), [])
+
+    def test_creates_lists_and_retrieves_deposition(self):
+        metadata = {"title": "Test dataset", "upload_type": "dataset"}
+
+        response = self.client.post(DEPOSITIONS_URL, json={"metadata": metadata})
+
+        self.assertEqual(response.status_code, 201)
+        deposition = response.get_json()
+        self.assertIsInstance(deposition["id"], int)
+        self.assertEqual(deposition["metadata"], metadata)
+        self.assertEqual(deposition["files"], [])
+        self.assertFalse(deposition["submitted"])
+
+        response = self.client.get(DEPOSITIONS_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), [deposition])
+
+        response = self.client.get(f"{DEPOSITIONS_URL}/{deposition['id']}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), deposition)
+
+    def test_deletes_deposition(self):
+        response = self.client.post(DEPOSITIONS_URL, json={"metadata": {"title": "Draft"}})
+        self.assertEqual(response.status_code, 201)
+        deposition_url = f"{DEPOSITIONS_URL}/{response.get_json()['id']}"
+
+        response = self.client.delete(deposition_url)
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.data, b"")
+
+        self.assertEqual(self.client.get(deposition_url).status_code, 404)
+        self.assertEqual(self.client.delete(deposition_url).status_code, 404)
+        self.assertEqual(self.client.get(DEPOSITIONS_URL).get_json(), [])
+
+    def test_rejects_invalid_metadata(self):
+        response = self.client.post(DEPOSITIONS_URL, json={"metadata": "invalid"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get(DEPOSITIONS_URL).get_json(), [])
+
+    
+    def test_uploads_file_and_lists_it_on_the_deposition(self):
+        created = self.client.post(DEPOSITIONS_URL, json={})
+        self.assertEqual(created.status_code, 201)
+        deposition_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+        contents = b"features\n    Root\n"
+
+        response = self.client.post(
+            f"{deposition_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(contents), "local-name.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        expected_file = {"filename": "model.uvl", "filesize": len(contents)}
+        self.assertEqual(response.get_json(), expected_file)
+
+        response = self.client.get(deposition_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["files"], [expected_file])
+
+    def test_rejects_upload_without_file(self):
+        created = self.client.post(DEPOSITIONS_URL, json={})
+        deposition_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        response = self.client.post(
+            f"{deposition_url}/files",
+            data={"name": "model.uvl"},
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.client.get(deposition_url).get_json()["files"], [])
+
+    def test_rejects_upload_to_unknown_deposition(self):
+        response = self.client.post(
+            f"{DEPOSITIONS_URL}/999999/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(b"features\n    Root\n"), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_publishes_deposition_and_exposes_doi_on_retrieval(self):
+        created = self.client.post(
+            DEPOSITIONS_URL,
+            json={"metadata": {"title": "Dataset to publish"}},
+        )
+        self.assertEqual(created.status_code, 201)
+        deposition_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        uploaded = self.client.post(
+            f"{deposition_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(b"features\n    Root\n"), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(uploaded.status_code, 201)
+
+        publish_url = f"{deposition_url}/actions/publish"
+        published = self.client.post(publish_url)
+
+        self.assertEqual(published.status_code, 202)
+        self.assertTrue(published.get_json()["submitted"])
+        doi = published.get_json()["doi"]
+        self.assertTrue(doi.startswith("10.0000/fakenodo."))
+
+        retrieved = self.client.get(deposition_url)
+        self.assertEqual(retrieved.status_code, 200)
+        self.assertEqual(retrieved.get_json()["doi"], doi)
+        self.assertEqual(retrieved.get_json()["files"], [uploaded.get_json()])
+
+        retried = self.client.post(publish_url)
+        self.assertEqual(retried.status_code, 202)
+        self.assertEqual(retried.get_json()["doi"], doi)
+
+    def test_assigns_distinct_dois_to_distinct_depositions(self):
+        dois = []
+
+        for title in ("First dataset", "Second dataset"):
+            created = self.client.post(
+                DEPOSITIONS_URL,
+                json={"metadata": {"title": title}},
+            )
+            self.assertEqual(created.status_code, 201)
+            deposition_id = created.get_json()["id"]
+
+            published = self.client.post(
+                f"{DEPOSITIONS_URL}/{deposition_id}/actions/publish"
+            )
+
+            self.assertEqual(published.status_code, 202)
+            dois.append(published.get_json()["doi"])
+
+        self.assertNotEqual(dois[0], dois[1])
+
+    def test_rejects_publication_of_unknown_deposition(self):
+        response = self.client.post(
+            f"{DEPOSITIONS_URL}/999999/actions/publish"
+        )
+
+        self.assertEqual(response.status_code, 404)

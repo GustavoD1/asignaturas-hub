@@ -26,7 +26,17 @@ services:
     # was a shell that never execs and never forwards the signal: docker stop
     # waited out the grace period and killed the app instead of letting it
     # shut down cleanly.
-    command: [ "sh", "/workspace/docker/entrypoints/development_entrypoint.sh" ]
+    command: ["sh", "/workspace/docker/entrypoints/development_entrypoint.sh"]
+    networks:
+      - uvlhub_network
+
+  fakenodo:
+    container_name: fakenodo_container
+    build:
+      context: ./fakenodo
+      dockerfile: ../images/Dockerfile.fakenodo
+    ports:
+      - "127.0.0.1:5001:5000"
     networks:
       - uvlhub_network
 
