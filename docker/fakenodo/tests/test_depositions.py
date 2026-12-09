@@ -238,3 +238,80 @@ class DepositionTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_creates_version_draft_with_shared_concept_doi_and_independent_data(self):
+        metadata = {"title": "Original title", "creators": [{"name": "Original author"}]}
+        created = self.client.post(DEPOSITIONS_URL, json={"metadata": metadata})
+        self.assertEqual(created.status_code, 201)
+        original_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        original_contents = b"features\n    Root\n"
+        uploaded = self.client.post(
+            f"{original_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(original_contents), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(uploaded.status_code, 201)
+
+        published = self.client.post(f"{original_url}/actions/publish")
+        self.assertEqual(published.status_code, 202)
+        original = published.get_json()
+        self.assertTrue(original["conceptdoi"].startswith("10.0000/fakenodo.concept."))
+        self.assertNotEqual(original["conceptdoi"], original["doi"])
+
+        version = self.client.post(f"{original_url}/actions/newversion")
+        self.assertEqual(version.status_code, 201)
+        draft_url = version.get_json()["links"]["latest_draft"]
+
+        retrieved = self.client.get(draft_url)
+        self.assertEqual(retrieved.status_code, 200)
+        draft = retrieved.get_json()
+
+        self.assertNotEqual(draft["id"], original["id"])
+        self.assertEqual(draft["conceptdoi"], original["conceptdoi"])
+        self.assertEqual(draft["metadata"], metadata)
+        self.assertEqual(draft["files"], original["files"])
+        self.assertFalse(draft["submitted"])
+        self.assertNotIn("doi", draft)
+
+        updated = self.client.put(
+            draft_url,
+            json={"metadata": {"title": "Draft title"}},
+        )
+        self.assertEqual(updated.status_code, 200)
+
+        replacement = self.client.post(
+            f"{draft_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(b"features\n    Root\n        Child\n"), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(replacement.status_code, 201)
+        self.assertNotEqual(replacement.get_json(), uploaded.get_json())
+
+        updated_draft = self.client.get(draft_url).get_json()
+        self.assertEqual(updated_draft["metadata"]["title"], "Draft title")
+        self.assertEqual(updated_draft["files"], [replacement.get_json()])
+        self.assertEqual(self.client.get(original_url).get_json(), original)
+
+    def test_rejects_new_version_of_unpublished_deposition(self):
+        created = self.client.post(DEPOSITIONS_URL, json={})
+        self.assertEqual(created.status_code, 201)
+        deposition_id = created.get_json()["id"]
+
+        response = self.client.post(
+            f"{DEPOSITIONS_URL}/{deposition_id}/actions/newversion"
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.client.get(DEPOSITIONS_URL).get_json(), [created.get_json()])
+
+    def test_rejects_new_version_of_unknown_deposition(self):
+        response = self.client.post(f"{DEPOSITIONS_URL}/999999/actions/newversion")
+
+        self.assertEqual(response.status_code, 404)

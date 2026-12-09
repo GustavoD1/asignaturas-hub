@@ -1,4 +1,5 @@
 from itertools import count
+from copy import deepcopy
 
 from flask import Flask, jsonify, request
 
@@ -92,6 +93,7 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
             return jsonify({"message": "Deposition not found."}), 404
 
         deposition.setdefault("doi", f"10.0000/fakenodo.{deposition_id}")
+        deposition.setdefault("conceptdoi", f"10.0000/fakenodo.concept.{deposition_id}")
         deposition["submitted"] = True
 
         return jsonify(deposition), 202
@@ -112,6 +114,32 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
 
         deposition["metadata"].update(metadata)
         return jsonify(deposition), 200
+
+    @app.post(f"{DEPOSITIONS_PATH}/<int:deposition_id>/actions/newversion")
+    def create_new_version(deposition_id):
+        deposition = depositions.get(deposition_id)
+        if deposition is None:
+            return jsonify({"message": "Deposition not found."}), 404
+
+        if not deposition["submitted"]:
+            return jsonify({"message": "Only published depositions can be versioned."}), 409
+
+        draft_id = next(deposition_ids)
+        draft = {
+            "id": draft_id,
+            "metadata": deepcopy(deposition["metadata"]),
+            "files": deepcopy(deposition["files"]),
+            "submitted": False,
+            "conceptdoi": deposition["conceptdoi"],
+        }
+        depositions[draft_id] = draft
+        file_contents[draft_id] = file_contents.get(deposition_id, {}).copy()
+
+        response = dict(deposition)
+        response["links"] = {
+            "latest_draft": f"{request.url_root.rstrip('/')}{DEPOSITIONS_PATH}/{draft_id}",
+        }
+        return jsonify(response), 201
 
     return app
 
