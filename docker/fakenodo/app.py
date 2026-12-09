@@ -1,27 +1,27 @@
-from itertools import count
 from copy import deepcopy
+from itertools import count
 
 from flask import Flask, jsonify, request
 
 DEPOSITIONS_PATH = "/api/deposit/depositions"
 
 
-def create_app(): # permite que cada test de depósitos arranque con su propio almacén vacío
+def create_app():  # permite que cada test de depósitos arranque con su propio almacén vacío
     app = Flask(__name__)
     depositions = {}
     deposition_ids = count(1)
     file_contents = {}
-    version_sources = {} #registro que relaciona cada borrador con la versión de la que parte
+    version_sources = {}  # registro que relaciona cada borrador con la versión de la que parte
 
-    @app.get("/health") # para comprobar que fakenodo está funcionando 
+    @app.get("/health")  # para comprobar que fakenodo está funcionando
     def health():
         return jsonify({"status": "ok", "service": "fakenodo"}), 200
 
     @app.post(DEPOSITIONS_PATH, strict_slashes=False)
     def create_deposition():
         """
-            Lee el JSON, comprueba que los metadatos sean un objeto y toma el siguiente ID con next(deposition_ids). 
-            Guarda el borrador con submitted: False y devuelve 201.
+        Lee el JSON, comprueba que los metadatos sean un objeto y toma el siguiente ID con next(deposition_ids).
+        Guarda el borrador con submitted: False y devuelve 201.
         """
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
@@ -85,13 +85,9 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
 
         files = file_contents.setdefault(deposition_id, {})
         files[name] = contents
-        deposition["files"] = [
-            {"filename": filename, "filesize": len(data)}
-            for filename, data in files.items()
-        ]
+        deposition["files"] = [{"filename": filename, "filesize": len(data)} for filename, data in files.items()]
 
         return jsonify(file_info), 201
-
 
     @app.post(f"{DEPOSITIONS_PATH}/<int:deposition_id>/actions/publish")
     def publish_deposition(deposition_id):

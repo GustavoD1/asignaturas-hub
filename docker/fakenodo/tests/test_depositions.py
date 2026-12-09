@@ -57,7 +57,6 @@ class DepositionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.client.get(DEPOSITIONS_URL).get_json(), [])
 
-    
     def test_uploads_file_and_lists_it_on_the_deposition(self):
         created = self.client.post(DEPOSITIONS_URL, json={})
         self.assertEqual(created.status_code, 201)
@@ -152,9 +151,7 @@ class DepositionTests(unittest.TestCase):
             self.assertEqual(created.status_code, 201)
             deposition_id = created.get_json()["id"]
 
-            published = self.client.post(
-                f"{DEPOSITIONS_URL}/{deposition_id}/actions/publish"
-            )
+            published = self.client.post(f"{DEPOSITIONS_URL}/{deposition_id}/actions/publish")
 
             self.assertEqual(published.status_code, 202)
             dois.append(published.get_json()["doi"])
@@ -162,9 +159,7 @@ class DepositionTests(unittest.TestCase):
         self.assertNotEqual(dois[0], dois[1])
 
     def test_rejects_publication_of_unknown_deposition(self):
-        response = self.client.post(
-            f"{DEPOSITIONS_URL}/999999/actions/publish"
-        )
+        response = self.client.post(f"{DEPOSITIONS_URL}/999999/actions/publish")
 
         self.assertEqual(response.status_code, 404)
 
@@ -304,9 +299,7 @@ class DepositionTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201)
         deposition_id = created.get_json()["id"]
 
-        response = self.client.post(
-            f"{DEPOSITIONS_URL}/{deposition_id}/actions/newversion"
-        )
+        response = self.client.post(f"{DEPOSITIONS_URL}/{deposition_id}/actions/newversion")
 
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.client.get(DEPOSITIONS_URL).get_json(), [created.get_json()])
