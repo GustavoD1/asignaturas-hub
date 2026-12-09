@@ -1,5 +1,5 @@
 from flask import Flask
-from flask_login import LoginManager
+from flask_login import LoginManager, current_user
 from splent_framework.assets.asset_registry import register_asset
 from splent_framework.blueprints.base_blueprint import BaseBlueprint
 
@@ -19,7 +19,39 @@ def init_feature(app: Flask) -> None:
     login_manager.login_view = "auth.login"
 
     @login_manager.user_loader
-    def load_user(user_id):
+    def load_user(raw_user_id: str):
+        from app import db
         from app.features.auth.models import User
+        from app.features.auth.services import UserSessionService
 
-        return User.query.get(int(user_id))
+        if not raw_user_id or ":" not in str(raw_user_id):
+            return None
+
+        user_id_part, session_token = str(raw_user_id).split(":", 1)
+        try:
+            user_id = int(user_id_part)
+        except ValueError:
+            return None
+
+        active_session = UserSessionService().get_by_user_and_token(
+            user_id=user_id,
+            session_token=session_token,
+        )
+        if active_session is None:
+            return None
+
+        user = db.session.get(User, user_id)
+        if user is None:
+            return None
+
+        user.session_token = session_token
+        return user
+
+    @app.before_request
+    def refresh_active_session_timestamp():
+        if current_user.is_authenticated:
+            token = getattr(current_user, "session_token", None)
+            if token:
+                from app.features.auth.services import UserSessionService
+
+                UserSessionService().touch_session(token, min_interval_seconds=300)
