@@ -167,3 +167,74 @@ class DepositionTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_updates_published_metadata_without_changing_doi_or_files(self):
+        created = self.client.post(
+            DEPOSITIONS_URL,
+            json={"metadata": {"title": "Original title", "upload_type": "dataset"}},
+        )
+        self.assertEqual(created.status_code, 201)
+        deposition_url = f"{DEPOSITIONS_URL}/{created.get_json()['id']}"
+
+        uploaded = self.client.post(
+            f"{deposition_url}/files",
+            data={
+                "name": "model.uvl",
+                "file": (BytesIO(b"features\n    Root\n"), "model.uvl"),
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(uploaded.status_code, 201)
+
+        published = self.client.post(f"{deposition_url}/actions/publish")
+        self.assertEqual(published.status_code, 202)
+        doi = published.get_json()["doi"]
+
+        updated = self.client.put(
+            deposition_url,
+            json={"metadata": {"title": "Updated title"}},
+        )
+        self.assertEqual(updated.status_code, 200)
+
+        retrieved = self.client.get(deposition_url)
+        self.assertEqual(retrieved.status_code, 200)
+        deposition = retrieved.get_json()
+
+        self.assertEqual(updated.get_json(), deposition)
+        self.assertEqual(
+            deposition["metadata"],
+            {"title": "Updated title", "upload_type": "dataset"},
+        )
+        self.assertEqual(deposition["doi"], doi)
+        self.assertEqual(deposition["files"], [uploaded.get_json()])
+        self.assertTrue(deposition["submitted"])
+
+    def test_rejects_invalid_metadata_updates(self):
+        created = self.client.post(
+            DEPOSITIONS_URL,
+            json={"metadata": {"title": "Original title"}},
+        )
+        self.assertEqual(created.status_code, 201)
+        original = created.get_json()
+        deposition_url = f"{DEPOSITIONS_URL}/{original['id']}"
+
+        invalid_payloads = (
+            [],
+            {},
+            {"metadata": "invalid"},
+            {"metadata": {"title": "Updated title"}, "files": []},
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                response = self.client.put(deposition_url, json=payload)
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(self.client.get(deposition_url).get_json(), original)
+
+    def test_rejects_metadata_update_for_unknown_deposition(self):
+        response = self.client.put(
+            f"{DEPOSITIONS_URL}/999999",
+            json={"metadata": {"title": "Updated title"}},
+        )
+
+        self.assertEqual(response.status_code, 404)

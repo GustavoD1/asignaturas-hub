@@ -96,6 +96,23 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
 
         return jsonify(deposition), 202
 
+    @app.put(f"{DEPOSITIONS_PATH}/<int:deposition_id>")
+    def update_deposition_metadata(deposition_id):
+        deposition = depositions.get(deposition_id)
+        if deposition is None:
+            return jsonify({"message": "Deposition not found."}), 404
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict) or set(payload) != {"metadata"}:
+            return jsonify({"message": "Expected an object with a 'metadata' field."}), 400
+
+        metadata = payload["metadata"]
+        if not isinstance(metadata, dict):
+            return jsonify({"message": "Expected metadata to be a JSON object."}), 400
+
+        deposition["metadata"].update(metadata)
+        return jsonify(deposition), 200
+
     return app
 
 
