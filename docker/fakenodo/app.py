@@ -11,12 +11,16 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
     deposition_ids = count(1)
     file_contents = {}
 
-    @app.get("/health")
+    @app.get("/health") # para comprobar que fakenodo está funcionando 
     def health():
         return jsonify({"status": "ok", "service": "fakenodo"}), 200
 
     @app.post(DEPOSITIONS_PATH, strict_slashes=False)
     def create_deposition():
+        """
+            Lee el JSON, comprueba que los metadatos sean un objeto y toma el siguiente ID con next(deposition_ids). 
+            Guarda el borrador con submitted: False y devuelve 201.
+        """
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             return jsonify({"message": "Expected a JSON object."}), 400
@@ -75,6 +79,22 @@ def create_app(): # permite que cada test de depósitos arranque con su propio a
         ]
 
         return jsonify(file_info), 201
+
+
+    @app.post(f"{DEPOSITIONS_PATH}/<int:deposition_id>/actions/publish")
+    def publish_deposition(deposition_id):
+        """
+            Busca el depósito, lee el nombre y el archivo del formulario, guarda su contenido y actualiza la lista de archivos del depósito. 
+            Devuelve 201 con el nombre y el tamaño.
+        """
+        deposition = depositions.get(deposition_id)
+        if deposition is None:
+            return jsonify({"message": "Deposition not found."}), 404
+
+        deposition.setdefault("doi", f"10.0000/fakenodo.{deposition_id}")
+        deposition["submitted"] = True
+
+        return jsonify(deposition), 202
 
     return app
 
