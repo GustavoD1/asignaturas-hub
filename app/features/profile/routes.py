@@ -1,12 +1,14 @@
-from flask import redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from splent_framework.utils.form_helpers import form_error, form_success
 
-from app.features.auth.services import AuthenticationService
+from app.features.auth.models import UserSession
+from app.features.auth.services import AuthenticationService, UserSessionService
 from app.features.profile import profile_bp
-from app.features.profile.forms import UserProfileForm
-from app.features.profile.services import UserProfileService
+from app.features.profile.forms import SessionActionForm, UserProfileForm
+from app.features.profile.services import UserProfileService, build_session_view_items
 
+user_session_service = UserSessionService()
 authentication_service = AuthenticationService()
 user_profile_service = UserProfileService()
 
@@ -41,3 +43,73 @@ def my_profile():
         user=current_user,
         **summary,
     )
+
+
+@profile_bp.route("/profile/sessions", methods=["GET"])
+@login_required
+def list_sessions():
+    sessions = user_session_service.get_user_sessions(current_user.id)
+    current_token = getattr(current_user, "session_token", None)
+    session_items = build_session_view_items(sessions, current_token)
+    has_other_sessions = any(not item["is_current"] for item in session_items)
+    form = SessionActionForm()
+
+    return render_template(
+        "profile/sessions.html",
+        sessions=session_items,
+        has_other_sessions=has_other_sessions,
+        form=form,
+    )
+
+
+@profile_bp.route("/profile/sessions/<int:session_id>/revoke", methods=["POST"])
+@login_required
+def revoke_session(session_id: int):
+    form = SessionActionForm()
+    if not form.validate_on_submit():
+        abort(400)
+
+    target_session = UserSession.query.filter_by(
+        id=session_id,
+        user_id=current_user.id,
+    ).first()
+    if not target_session:
+        abort(404)
+
+    current_token = getattr(current_user, "session_token", None)
+    if current_token and target_session.session_token == current_token:
+        flash("You cannot close your current active session from here.", "warning")
+        return redirect(url_for("profile.list_sessions"))
+
+    revoked = user_session_service.revoke_session(
+        session_id=session_id,
+        user_id=current_user.id,
+    )
+    if not revoked:
+        abort(404)
+
+    flash("Session closed successfully.", "success")
+    return redirect(url_for("profile.list_sessions"))
+
+
+@profile_bp.route("/profile/sessions/revoke-others", methods=["POST"])
+@login_required
+def revoke_other_sessions():
+    form = SessionActionForm()
+    if not form.validate_on_submit():
+        abort(400)
+
+    current_token = getattr(current_user, "session_token", None)
+    if not current_token:
+        abort(400)
+
+    revoked_count = user_session_service.revoke_other_sessions(
+        user_id=current_user.id,
+        current_session_token=current_token,
+    )
+    if revoked_count:
+        flash(f"Closed {revoked_count} other active session(s).", "success")
+    else:
+        flash("No other active sessions to close.", "info")
+
+    return redirect(url_for("profile.list_sessions"))
