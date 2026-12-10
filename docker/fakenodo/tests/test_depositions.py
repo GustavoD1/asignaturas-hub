@@ -1,7 +1,10 @@
 import unittest
 from io import BytesIO
 
-from app import create_app
+import pytest
+from fakenodo_app import create_app
+
+pytestmark = pytest.mark.integration
 
 DEPOSITIONS_URL = "/api/deposit/depositions"
 

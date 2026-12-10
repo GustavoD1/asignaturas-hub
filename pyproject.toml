@@ -56,7 +56,8 @@ extend-ignore = ["E203", "W503"]
 # Tests live next to the feature they exercise, plus optional cross-feature
 # tests under tests/. Selenium and locust files are excluded by default —
 # rosemary test exposes flags to opt into them.
-testpaths = ["app/features", "tests"]
+testpaths = ["app/features", "tests", "docker/fakenodo/tests"]
+pythonpath = ["docker/fakenodo"]
 python_files = ["test_*.py"]
 filterwarnings = ["ignore::DeprecationWarning"]
 markers = [
