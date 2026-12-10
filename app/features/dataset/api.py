@@ -1,4 +1,4 @@
-from flask import current_app, jsonify
+from flask import current_app, jsonify, request
 from flask_restful import Resource
 
 from app.features.api_keys.decorators import require_api_key
@@ -7,6 +7,7 @@ from app.features.dataset.services import (
     PublishedDatasetService,
     SizeService,
 )
+from app.features.explore.services import ExploreService
 
 
 def serialize_dataset(dataset):
@@ -50,6 +51,23 @@ class DataSetResource(Resource):
         return jsonify(serialize_dataset(dataset))
 
 
+class DatasetSearchResource(Resource):
+    """Provide authenticated access to the shared dataset search."""
+
+    def get(self):
+        return current_app.make_response(self._get())
+
+    @require_api_key("read:search")
+    def _get(self):
+        query = request.args.get("q", "").strip()
+
+        datasets = ExploreService().filter(query=query)
+
+        published_datasets = [dataset for dataset in datasets if dataset.ds_meta_data.dataset_doi]
+
+        return jsonify({"items": [serialize_dataset(dataset) for dataset in published_datasets]})
+
+
 def init_blueprint_api(api):
     """Register the dataset REST resources."""
     api.add_resource(
@@ -61,4 +79,9 @@ def init_blueprint_api(api):
         DataSetResource,
         "/api/v1/datasets/<int:id>",
         endpoint="dataset",
+    )
+    api.add_resource(
+        DatasetSearchResource,
+        "/api/v1/search",
+        endpoint="dataset_search",
     )
