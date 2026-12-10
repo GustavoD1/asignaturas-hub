@@ -1,6 +1,5 @@
 import hashlib
 import logging
-import os
 import re
 import shutil
 from dataclasses import dataclass
@@ -20,6 +19,7 @@ from app.features.asignatura.validators import (
     validate_asignatura_json,
 )
 from app.features.dataset.models import Author, DSMetaData
+from app.features.dataset.storage import dataset_upload_dir
 from app.features.zenodo.services import ZenodoService
 
 logger = logging.getLogger(__name__)
@@ -192,7 +192,7 @@ class AsignaturaService(BaseService):
             raise
 
     def _dataset_folder(self, dataset):
-        return Path(os.getenv("WORKING_DIR", "")) / "uploads" / f"user_{dataset.user_id}" / f"dataset_{dataset.id}"
+        return dataset_upload_dir(dataset.user_id, dataset.id)
 
     def _append_files(self, dataset, folder, archivos_validados, written_paths):
         for archivo in archivos_validados:
