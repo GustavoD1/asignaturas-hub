@@ -28,3 +28,25 @@ class UserProfileService(BaseService):
             "pagination": pagination,
             "total_datasets": self._datasets.count_for_user(user_id),
         }
+
+
+def build_session_view_items(sessions, current_session_token: str | None) -> list[dict]:
+    items = []
+    for session in sessions:
+        is_current = bool(current_session_token and getattr(session, "session_token", None) == current_session_token)
+        items.append(
+            {
+                "id": session.id,
+                "device_info": session.device_info,
+                "ip_address": session.ip_address,
+                "created_at": session.created_at,
+                "last_active_at": session.last_active_at,
+                "is_current": is_current,
+            }
+        )
+    return items
+
+
+def get_owned_session(user_session_service, session_id: int, user_id: int):
+    sessions = user_session_service.get_user_sessions(user_id)
+    return next((s for s in sessions if s.id == session_id), None)
