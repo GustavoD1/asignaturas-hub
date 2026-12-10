@@ -12,7 +12,7 @@ import pytest
 
 from app import db
 from app.features.asignatura.models import AsignaturaDataset
-from app.features.dataset.models import DSMetaData
+from app.features.dataset.models import DSDownloadRecord, DSMetaData
 
 pytestmark = pytest.mark.integration
 
@@ -300,7 +300,8 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
     assert published == [42, 42]
 
 
-def test_other_user_cannot_download_dataset(test_client, editable_dataset):
+@pytest.mark.parametrize("doi", [None, "", "10.1234/public-download"])
+def test_other_user_download_requires_publication(test_client, editable_dataset, doi):
     app = test_client.application
     other_client = app.test_client()
 
@@ -319,11 +320,67 @@ def test_other_user_cannot_download_dataset(test_client, editable_dataset):
 
         assert signup.status_code in (302, 303)
 
-    # A user must not be able to download another user's dataset.
     with app.app_context():
-        response = other_client.get(
-            f"/asignatura/download/{editable_dataset}",
-            follow_redirects=False,
-        )
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.dataset_doi = doi
+        db.session.commit()
 
-        assert response.status_code == 404
+    with app.app_context():
+        if doi:
+            assert _downloaded_subjects(other_client, editable_dataset) == {
+                "primera.json": "2050006",
+                "segunda.json": "2050007",
+            }
+        else:
+            response = other_client.get(f"/asignatura/download/{editable_dataset}")
+            assert response.status_code == 404
+
+    with app.app_context():
+        records = DSDownloadRecord.query.filter_by(dataset_id=editable_dataset).all()
+        if doi:
+            owner_id = db.session.get(AsignaturaDataset, editable_dataset).user_id
+            assert len(records) == 1
+            assert records[0].user_id is not None
+            assert records[0].user_id != owner_id
+        else:
+            assert not records
+
+
+@pytest.mark.parametrize("doi", [None, "", "10.1234/public-download"])
+def test_anonymous_download_requires_publication(test_client, editable_dataset, doi):
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.dataset_doi = doi
+        db.session.commit()
+
+    anonymous = app.test_client()
+    with app.app_context():
+        if doi:
+            assert _downloaded_subjects(anonymous, editable_dataset) == {
+                "primera.json": "2050006",
+                "segunda.json": "2050007",
+            }
+        else:
+            response = anonymous.get(f"/asignatura/download/{editable_dataset}")
+            assert response.status_code == 404
+
+    with app.app_context():
+        records = DSDownloadRecord.query.filter_by(dataset_id=editable_dataset).all()
+        if doi:
+            assert len(records) == 1
+            assert records[0].user_id is None
+        else:
+            assert not records
+
+
+def test_owner_can_download_published_dataset(test_client, editable_dataset):
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.dataset_doi = "10.1234/public-download"
+        db.session.commit()
+
+    assert _downloaded_subjects(test_client, editable_dataset) == {
+        "primera.json": "2050006",
+        "segunda.json": "2050007",
+    }

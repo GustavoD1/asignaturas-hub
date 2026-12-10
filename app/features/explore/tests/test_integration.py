@@ -210,8 +210,8 @@ def test_search_returns_published_asignatura_dataset(
     # Published subject datasets have a public detail page.
     assert payload[0]["url"].endswith("/doi/10.1234/test-asignatura/")
 
-    # Public downloads are not available yet.
-    assert payload[0]["download"] is None
+    download_path = f"/asignatura/download/{dataset_id}"
+    assert payload[0]["download"] == download_path
 
     # Follow the public detail link returned by Explore.
     detail_path = urlsplit(payload[0]["url"]).path
@@ -233,13 +233,8 @@ def test_search_returns_published_asignatura_dataset(
     # UVL-specific controls should not appear.
     assert b"Syntax check" not in detail_response.data
 
-    # The public detail page must not expose the private download.
-    assert payload[0]["download"] is None
-
-    # Anonymous visitors cannot use the owner-only download endpoint.
-    download_response = test_client.get(f"/asignatura/download/{dataset_id}")
-
-    assert download_response.status_code == 302
+    # The public detail page exposes the same download link as Explore.
+    assert f'href="{download_path}"'.encode() in detail_response.data
 
     # The public DOI must appear in the shared metadata.
     assert b"/doi/10.1234/test-asignatura/" in detail_response.data

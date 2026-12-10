@@ -15,6 +15,14 @@
 
 <div class="card mb-4">
     {% include "dataset/_dataset_metadata.html" %}
+    {% if dataset.ds_meta_data.dataset_doi %}
+    <div class="card-body pt-0">
+        <a href="{{ url_for('asignatura.download_dataset', dataset_id=dataset.id) }}"
+           class="btn btn-outline-primary btn-sm">
+            Download ({{ dataset.get_file_total_size_for_human() }})
+        </a>
+    </div>
+    {% endif %}
 </div>
 
 <div class="card">

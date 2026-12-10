@@ -59,36 +59,40 @@ def test_published_asignatura_generates_public_detail_url():
 
     with patch(
         "app.features.explore.serializers.url_for",
-        return_value=expected_url,
+        side_effect=[expected_url, "/asignatura/download/1"],
     ):
         result = serialize_explore_dataset(dataset)
 
     assert result["url"] == expected_url
 
 
-def test_unpublished_asignatura_has_no_public_detail_url():
+@pytest.mark.parametrize("doi", [None, ""])
+def test_unpublished_asignatura_has_no_public_detail_url(doi):
     """Subject datasets without a DOI must not expose a public URL."""
 
-    dataset = _make_asignatura_stub(doi=None)
+    dataset = _make_asignatura_stub(doi=doi)
 
-    with patch("app.features.explore.serializers.url_for"):
+    with patch("app.features.explore.serializers.url_for") as mock_url_for:
         result = serialize_explore_dataset(dataset)
 
     assert result["url"] is None
+    assert result["download"] is None
+    mock_url_for.assert_not_called()
 
 
-def test_asignatura_serializer_does_not_expose_private_download():
-    """Explore must not expose the owner-only download endpoint."""
+def test_published_asignatura_exposes_public_download():
+    """Explore exposes the download route for published subject datasets."""
 
     dataset = _make_asignatura_stub()
 
     with patch(
         "app.features.explore.serializers.url_for",
-        return_value="https://example.com/doi/10.1234/test-asignatura/",
-    ):
+        side_effect=["https://example.com/doi/10.1234/test-asignatura/", "/asignatura/download/1"],
+    ) as mock_url_for:
         result = serialize_explore_dataset(dataset)
 
-    assert result["download"] is None
+    assert result["download"] == "/asignatura/download/1"
+    mock_url_for.assert_called_with("asignatura.download_dataset", dataset_id=1)
 
 
 def test_unsupported_dataset_type_raises_type_error():

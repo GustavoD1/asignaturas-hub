@@ -35,7 +35,9 @@ def serialize_explore_dataset(dataset):
                 if metadata.dataset_doi
                 else None
             ),
-            "download": None,
+            "download": (
+                url_for("asignatura.download_dataset", dataset_id=dataset.id) if metadata.dataset_doi else None
+            ),
             "zenodo": dataset.get_zenodo_url(),
             "files_count": dataset.get_files_count(),
             "total_size_in_bytes": dataset.get_file_total_size(),
