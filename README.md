@@ -29,13 +29,14 @@ stopped. This setup creates the service and its storage.
   endpoint and the port stays inside the guest.
 - **Production and staging.** Use the repository's `docker/docker-compose.prod.yml`
   or either of its standalone proxy variants, `docker-compose.prod.ssl.yml` and
-  `docker-compose.prod.webhook.yml`. For standalone Compose, supply
-  `--env-file .env` from the repository root with your own production values.
-  Set a different `ELASTICSEARCH_PASSWORD` in each environment's protected
-  deployment configuration. Generate each with `openssl rand -hex 32`.
-  This sets the initial password for the `elastic` account. With an existing
-  data volume, rotate the password in Elasticsearch and update the
-  deployment configuration together.
+  `docker-compose.prod.webhook.yml`. For standalone Compose, run from the
+  repository root with `--env-file .env --env-file /path/to/elasticsearch.env`.
+  Keep `elasticsearch.env` outside the checkout with owner-only permissions.
+  Compose uses it to set the bootstrap password only on the Elasticsearch
+  service. Sylve supplies the password through its protected deployment
+  configuration. Set a different `ELASTICSEARCH_PASSWORD` per environment
+  using `openssl rand -hex 32`. With an existing data volume, rotate the
+  password in Elasticsearch and update the deployment configuration together.
 
 The production node authenticates its health check over HTTP on the private
 Compose network. Keep port 9200 out of host port mappings and proxy routes.
