@@ -40,13 +40,26 @@ stopped. This setup creates the service and its storage.
 
 The production node authenticates its health check over HTTP on the private
 Compose network. Keep port 9200 out of host port mappings and proxy routes.
-Flask continues to use SQL in this revision. It receives the internal endpoint
-and uses no Elasticsearch credentials yet. The Elasticsearch service uses
-`ELASTICSEARCH_PASSWORD` for bootstrap and its health check. The client in
-[#28](https://github.com/GustavoD1/asignaturas-hub/issues/28) accepts
-`ELASTICSEARCH_API_KEY`. Before enabling application calls to Elasticsearch,
-provision a separate index-scoped API key per environment and inject it into
-the application process as a deployment secret.
+The Elasticsearch service uses `ELASTICSEARCH_PASSWORD` for bootstrap and its
+health check. Give the app a separate `ELASTICSEARCH_API_KEY` for each environment
+through its deployment secrets. Scope the key to `explore-datasets` with
+`create_index`, `view_index_metadata`, `read`, `index`, `delete`, and
+`maintenance` privileges. Set the key in the Compose environment used to
+launch the stack.
+
+Run `rosemary search:reindex` from the web container after migrating the
+database and enabling Elasticsearch. For a Compose deployment, use the same
+Compose files, project, and environment as the running stack, then run
+`docker compose exec web rosemary search:reindex`. The command needs that
+environment’s database, Elasticsearch instance, and stored uploads.
+
+Explore uses SQL until the first rebuild succeeds, while a rebuild runs, or
+when Elasticsearch is unavailable. If an index write fails after the dataset
+commits, restoring the engine keeps SQL active until a maintainer completes a
+rebuild. Rebuilds can be repeated to remove stale entries. If a rebuild fails
+or a dataset changes during the rebuild, check the reported error and rerun
+the command. Run the command after importing data directly into the database
+or seeding demo data.
 
 Sylve uses separate Compose project names for staging and production so each
 has its own network and `elasticsearch_data` volume. Preserve those project

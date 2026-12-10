@@ -39,6 +39,27 @@ class DSMetaDataRepository(BaseRepository):
     def __init__(self):
         super().__init__(DSMetaData)
 
+    def update(self, id, **kwargs):
+        indexed_fields = {"title", "description", "authors", "tags", "publication_type", "dataset_doi"}
+        if not indexed_fields.intersection(kwargs):
+            return super().update(id, **kwargs)
+
+        metadata = self.get_by_id(id)
+        if metadata is None:
+            return None
+
+        dataset = metadata.data_set
+        should_sync = dataset is not None and (metadata.dataset_doi or kwargs.get("dataset_doi"))
+        for key, value in kwargs.items():
+            setattr(metadata, key, value)
+        if should_sync:
+            from app.features.explore.search_sync import commit_dataset_change
+
+            commit_dataset_change(dataset.id)
+        else:
+            self.session.commit()
+        return metadata
+
     def filter_by_doi(self, doi: str) -> Optional[DSMetaData]:
         return self.model.query.filter_by(dataset_doi=doi).first()
 
