@@ -19,6 +19,23 @@ def index():
 
 @explore_bp.route("/explore", methods=["POST"])
 def search():
-    datasets = explore_service.filter(**(request.get_json(silent=True) or {}))
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify(error="Search criteria must be an object."), 400
 
-    return jsonify([serialize_explore_dataset(dataset) for dataset in datasets])
+    include_facets = payload.pop("include_facets", False) is True
+    try:
+        result = explore_service.search(**payload)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+
+    if not include_facets:
+        return jsonify([serialize_explore_dataset(dataset) for dataset in result.datasets])
+
+    return jsonify(
+        datasets=[
+            {**serialize_explore_dataset(dataset), "highlight": result.highlights.get(dataset.id, [])}
+            for dataset in result.datasets
+        ],
+        facets=result.facets,
+    )
