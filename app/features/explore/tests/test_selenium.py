@@ -15,6 +15,8 @@ Typing "file7" still issues five requests, but the superseded ones are
 cancelled and the page settles on the result of the full query.
 """
 
+from urllib.parse import urlsplit
+
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
@@ -32,6 +34,7 @@ SEEDED_DATASET_TITLES = {
     "Sample dataset 2",
     "Sample dataset 3",
     "Sample dataset 4",
+    "DEMO (DOI ficticio): Asignaturas de Ingeniería del Software - US",
 }
 SEEDED_DATASET_COUNT = len(SEEDED_DATASET_TITLES)
 
@@ -228,8 +231,13 @@ def test_a_result_card_links_to_the_dataset_and_to_its_download():
         title_link = card.find_element(By.CSS_SELECTOR, "h3 a")
         assert "/doi/" in title_link.get_attribute("href")
 
-        download_link = card.find_element(By.CSS_SELECTOR, 'a[href^="/dataset/download/"]')
-        assert "Download" in download_link.text
+        download_links = [
+            link
+            for link in card.find_elements(By.CSS_SELECTOR, "a[href]")
+            if urlsplit(link.get_attribute("href")).path.startswith("/dataset/download/")
+        ]
+        assert len(download_links) == 1
+        assert "Download" in download_links[0].text
     finally:
         close_driver(driver)
 
@@ -327,5 +335,32 @@ def test_dataset_card_tag_click_preserves_literal_query():
             return document.getElementById("query").value;
             """)
         assert result == "O'Reilly <b>tag</b>"
+    finally:
+        close_driver(driver)
+
+
+def test_asignatura_result_card_links_to_detail_and_download():
+    driver = initialize_driver()
+    try:
+        open_explore(driver, get_host_for_selenium_testing())
+        cards = wait_for_results(driver, SEEDED_DATASET_COUNT)
+        card = next(
+            card
+            for card in cards
+            if card.find_element(By.CSS_SELECTOR, "h3 a").text.strip()
+            == "DEMO (DOI ficticio): Asignaturas de Ingeniería del Software - US"
+        )
+        title_link = card.find_element(By.CSS_SELECTOR, "h3 a")
+        assert urlsplit(title_link.get_attribute("href")).path in {
+            "/doi/10.1234/demo-asignaturas-ingenieria-software-us/",
+            "/10.1234/demo-asignaturas-ingenieria-software-us/",
+        }
+        download_links = [
+            link
+            for link in card.find_elements(By.CSS_SELECTOR, "a[href]")
+            if urlsplit(link.get_attribute("href")).path.startswith("/asignatura/download/")
+        ]
+        assert len(download_links) == 1
+        assert "Download" in download_links[0].text
     finally:
         close_driver(driver)
