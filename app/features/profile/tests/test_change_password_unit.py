@@ -100,8 +100,61 @@ def test_change_password_service_updates_password_and_revokes_other_sessions():
     assert error is None
     user.check_password.assert_called_once_with("OldPassword123!")
     user.set_password.assert_called_once_with("NewStrongPassword123!")
-    db_session.commit.assert_called_once()
     session_service.revoke_other_sessions.assert_called_once_with(
         user_id=7,
         current_session_token="tok_current",
+        commit=False,
     )
+    db_session.commit.assert_called_once()
+
+
+def test_change_password_service_rolls_back_when_session_revocation_fails():
+    user = MagicMock()
+    user.id = 7
+    user.session_token = "tok_current"
+    user.check_password.return_value = True
+
+    session_service = MagicMock()
+    session_service.revoke_other_sessions.side_effect = RuntimeError("DB failure")
+    db_session = MagicMock()
+
+    service = profile_services.UserProfileService()
+    with pytest.raises(RuntimeError, match="DB failure"):
+        service.change_password(
+            user=user,
+            current_password="OldPassword123!",
+            new_password="NewStrongPassword123!",
+            user_session_service=session_service,
+            db_session=db_session,
+        )
+
+    db_session.commit.assert_not_called()
+    db_session.rollback.assert_called_once()
+
+
+def test_change_password_service_revokes_all_tracked_sessions_when_current_token_missing():
+    user = MagicMock()
+    user.id = 7
+    user.session_token = None
+    user.check_password.return_value = True
+
+    session_service = MagicMock()
+    db_session = MagicMock()
+
+    service = profile_services.UserProfileService()
+    success, error = service.change_password(
+        user=user,
+        current_password="OldPassword123!",
+        new_password="NewStrongPassword123!",
+        user_session_service=session_service,
+        db_session=db_session,
+    )
+
+    assert success is True
+    assert error is None
+    session_service.revoke_other_sessions.assert_called_once_with(
+        user_id=7,
+        current_session_token=None,
+        commit=False,
+    )
+    db_session.commit.assert_called_once()

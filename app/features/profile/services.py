@@ -44,24 +44,28 @@ class UserProfileService(BaseService):
 
         current_token = getattr(user, "session_token", None)
         user_id = user.id
-
-        if db_session is not None:
-            target_user = user
-            target_user.set_password(new_password)
-            db_session.commit()
-        else:
-            target_user = db.session.get(type(user), user_id) or db.session.merge(user)
-            target_user.set_password(new_password)
-            if target_user is not user:
-                user.password = target_user.password
-            db.session.commit()
-
+        session = db_session if db_session is not None else db.session
         session_service = user_session_service if user_session_service is not None else UserSessionService()
-        if current_token:
+
+        try:
+            if db_session is not None:
+                target_user = user
+                target_user.set_password(new_password)
+            else:
+                target_user = db.session.get(type(user), user_id) or db.session.merge(user)
+                target_user.set_password(new_password)
+                if target_user is not user:
+                    user.password = target_user.password
+
             session_service.revoke_other_sessions(
                 user_id=user_id,
                 current_session_token=current_token,
+                commit=False,
             )
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
 
         return True, None
 

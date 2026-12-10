@@ -322,13 +322,20 @@ class UserSessionService:
         db.session.commit()
         return True
 
-    def revoke_other_sessions(self, user_id: int, current_session_token: str) -> int:
-        deleted_count = UserSession.query.filter(
-            UserSession.user_id == user_id,
-            UserSession.session_token != current_session_token,
-        ).delete(synchronize_session=False)
-        db.session.commit()
-        return deleted_count
+    def revoke_other_sessions(
+        self,
+        user_id: int,
+        current_session_token: str | None,
+        commit: bool = True,
+    ) -> int:
+        query = UserSession.query.filter(UserSession.user_id == user_id)
+        if current_session_token:
+            query = query.filter(UserSession.session_token != current_session_token)
+
+        deleted = query.delete(synchronize_session=False)
+        if commit:
+            db.session.commit()
+        return deleted
 
     def touch_session(self, session_token: str | None, min_interval_seconds: int = 300) -> bool:
         if not session_token:
