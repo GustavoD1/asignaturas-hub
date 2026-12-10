@@ -4,7 +4,7 @@ import pytest
 
 from app import db
 from app.features.api_keys.services import ApiKeyService
-from app.features.asignatura.models import AsignaturaDataset
+from app.features.asignatura.models import Asignatura, AsignaturaDataset, AsignaturaFile
 from app.features.auth.repositories import UserRepository
 from app.features.dataset.models import (
     Author,
@@ -70,6 +70,27 @@ def _make_dataset(
                 fm_meta_data_id=fm_metadata.id,
             )
         )
+
+    if model is AsignaturaDataset:
+        stored_file = AsignaturaFile(
+            name="1234567.json",
+            checksum="a" * 64,
+            size=2048,
+        )
+        subject = Asignatura(
+            archivo=stored_file,
+            codigo="1234567",
+            nombre="Distributed Systems",
+            curso=4,
+            duracion="C1",
+            creditos=6,
+            tipo_formacion="OB",
+            departamento="Computer Science",
+            profesores=["Test Professor"],
+            url_ficha="https://example.com/subjects/1234567",
+        )
+        dataset.asignatura_files.append(stored_file)
+        dataset.asignaturas.append(subject)
 
     db.session.commit()
 
@@ -205,10 +226,11 @@ def test_search_with_empty_query(search_data, query):
 
     ids = {item["dataset_id"] for item in response.get_json()["items"]}
 
-    assert search_data["home_id"] in ids
-    assert search_data["car_id"] in ids
-    assert search_data["draft_id"] not in ids
-    assert search_data["empty_doi_id"] not in ids
+    assert ids == {
+        search_data["home_id"],
+        search_data["car_id"],
+        search_data["subjects_id"],
+    }
 
 
 def test_search_rejects_missing_api_key(search_data):
@@ -407,3 +429,25 @@ def test_search_reuses_shared_service_and_preserves_order(
         search_data["car_id"],
         search_data["home_id"],
     ]
+
+
+@pytest.mark.parametrize("query", ["1234567", "Distributed Systems", "Computer Science"])
+def test_search_returns_real_subject_dataset(search_data, query):
+    response = (
+        search_data["app"]
+        .test_client()
+        .get(
+            SEARCH_URL,
+            query_string={"q": query},
+            headers=search_data["headers"],
+        )
+    )
+
+    assert response.status_code == 200
+    items = response.get_json()["items"]
+    assert [item["dataset_id"] for item in items] == [search_data["subjects_id"]]
+    assert items[0]["name"] == "Software Engineering"
+    assert items[0]["doi"].endswith("/doi/10.1234/subjects")
+    assert len(items[0]["files"]) == 1
+    assert items[0]["files"][0]["file_name"] == "1234567.json"
+    assert items[0]["files"][0]["size"] == "2.0 KB"

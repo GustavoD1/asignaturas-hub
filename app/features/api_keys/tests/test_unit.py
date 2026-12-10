@@ -10,8 +10,9 @@ from app.features.api_keys.security import (
 )
 from app.features.api_keys.services import ApiKeyService
 
+pytestmark = pytest.mark.unit
 
-@pytest.mark.unit
+
 def test_generate_api_key_creates_unique_keys():
     first_key = generate_api_key()
     second_key = generate_api_key()
@@ -21,7 +22,6 @@ def test_generate_api_key_creates_unique_keys():
     assert first_key != second_key
 
 
-@pytest.mark.unit
 def test_hash_api_key_returns_expected_sha256():
     api_key = "abc"
 
@@ -32,7 +32,6 @@ def test_hash_api_key_returns_expected_sha256():
     assert result == expected_hash
 
 
-@pytest.mark.unit
 def test_validate_scopes_accepts_valid_scopes_without_duplicates():
     scopes = ["read:search", "read:datasets", "read:search"]
 
@@ -41,7 +40,6 @@ def test_validate_scopes_accepts_valid_scopes_without_duplicates():
     assert result == ["read:datasets", "read:search"]
 
 
-@pytest.mark.unit
 def test_validate_scopes_rejects_invalid_scopes():
     with pytest.raises(ValueError):
         validate_scopes(["write:datasets"])
