@@ -40,15 +40,30 @@ stopped. This setup creates the service and its storage.
 
 The production node authenticates its health check over HTTP on the private
 Compose network. Keep port 9200 out of host port mappings and proxy routes.
+Flask continues to use SQL in this revision. It receives the internal endpoint
+and uses no Elasticsearch credentials yet. The Elasticsearch service uses
+`ELASTICSEARCH_PASSWORD` for bootstrap and its health check. The client in
+[#28](https://github.com/GustavoD1/asignaturas-hub/issues/28) accepts
+`ELASTICSEARCH_API_KEY`. Before enabling application calls to Elasticsearch,
+provision a separate index-scoped API key per environment and inject it into
+the application process as a deployment secret.
+
 Sylve uses separate Compose project names for staging and production so each
 has its own network and `elasticsearch_data` volume. Preserve those project
 names to retain each environment's data across releases.
 
 Set `vm.max_map_count=1048576` on the Linux Docker host (inside Docker Desktop's
 Linux VM if applicable) before starting a Compose stack. Vagrant sets it in
-the guest. Docker nodes start with a 1 GiB memory limit and Elasticsearch
-sizes the heap automatically. Budget 1–2 GiB of RAM per node depending on
-workload, in addition to the application, databases, and OS. Before rolling
+the guest. Docker gives each node a 1 GiB container memory limit and lets
+Elasticsearch choose the initial and maximum heap from that limit and the
+node roles. Both heap values were 372 MiB in a Docker test of Elasticsearch
+9.3.8 with this limit. Memory outside the heap is available for JVM overhead
+and the filesystem cache. Check the effective heap on a running node with
+`GET /_nodes/_local/jvm?filter_path=nodes.*.jvm.mem.heap_init_in_bytes,nodes.*.jvm.mem.heap_max_in_bytes`
+or the heap-size line in the Elasticsearch startup logs. Elastic recommends
+[automatic sizing for production](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings).
+Budget 1–2 GiB of RAM per node depending on workload, in addition to the
+application, databases, and OS. Before rolling
 out to production on a shared host, check available RAM and free disk with
 both application stacks running. After starting staging, check memory and
 disk again with its node under representative load before adding the
