@@ -2,7 +2,7 @@ import re
 
 import unidecode
 from splent_framework.repositories.BaseRepository import BaseRepository
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_
 
 from app.features.asignatura.models import Asignatura
 from app.features.dataset.models import (
@@ -74,35 +74,7 @@ class ExploreRepository(BaseRepository):
 
             filters.extend([uvl_match, asignatura_match])
 
-        datasets = self.model.query.join(BaseDataset.ds_meta_data)
-
-        # Preserve the existing UVL requirement:
-        # a UVL dataset must contain at least one feature model.
-        uvl_has_models = (
-            FeatureModel.query.join(FeatureModel.fm_meta_data)
-            .filter(FeatureModel.data_set_id == BaseDataset.id)
-            .exists()
-        )
-
-        # An AsignaturaDataset must contain at least one subject.
-        asignatura_has_subjects = Asignatura.query.filter(Asignatura.dataset_id == BaseDataset.id).exists()
-
-        # Apply the appropriate requirement to each dataset type.
-        datasets = datasets.filter(
-            or_(
-                and_(
-                    BaseDataset.dataset_type == "uvl",
-                    uvl_has_models,
-                ),
-                and_(
-                    BaseDataset.dataset_type == "asignatura",
-                    asignatura_has_subjects,
-                ),
-            )
-        )
-
-        # Only published datasets are publicly discoverable.
-        datasets = datasets.filter(DSMetaData.dataset_doi.isnot(None))
+        datasets = self.public_datasets()
 
         if filters:
             datasets = datasets.filter(or_(*filters))
@@ -125,3 +97,20 @@ class ExploreRepository(BaseRepository):
             datasets = datasets.order_by(self.model.created_at.desc())
 
         return datasets.all()
+
+    def public_datasets(self):
+        """Return the dataset query shared by public Explore and its search index."""
+        uvl_has_models = (
+            FeatureModel.query.join(FeatureModel.fm_meta_data)
+            .filter(FeatureModel.data_set_id == BaseDataset.id)
+            .exists()
+        )
+        asignatura_has_subjects = Asignatura.query.filter(Asignatura.dataset_id == BaseDataset.id).exists()
+
+        return self.model.query.join(BaseDataset.ds_meta_data).filter(
+            func.trim(DSMetaData.dataset_doi) != "",
+            or_(
+                and_(BaseDataset.dataset_type == "uvl", uvl_has_models),
+                and_(BaseDataset.dataset_type == "asignatura", asignatura_has_subjects),
+            ),
+        )

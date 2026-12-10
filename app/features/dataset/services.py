@@ -19,6 +19,7 @@ from app.features.dataset.repositories import (
     DSViewRecordRepository,
     PublishedDatasetRepository,
 )
+from app.features.dataset.storage import dataset_upload_dir
 from app.features.featuremodel.repositories import FeatureModelRepository, FMMetaDataRepository
 from app.features.hubfile.repositories import (
     HubfileDownloadRecordRepository,
@@ -54,8 +55,7 @@ class UVLDatasetService(BaseService):
         current_user = AuthenticationService().get_authenticated_user()
         source_dir = current_user.temp_folder()
 
-        working_dir = os.getenv("WORKING_DIR", "")
-        dest_dir = os.path.join(working_dir, "uploads", f"user_{current_user.id}", f"dataset_{dataset.id}")
+        dest_dir = dataset_upload_dir(current_user.id, dataset.id)
 
         os.makedirs(dest_dir, exist_ok=True)
 
@@ -238,8 +238,7 @@ class UVLDatasetService(BaseService):
         import tempfile
         from zipfile import ZipFile
 
-        working_dir = os.getenv("WORKING_DIR", "")
-        source_dir = os.path.join(working_dir, "uploads", f"user_{dataset.user_id}", f"dataset_{dataset.id}")
+        source_dir = dataset_upload_dir(dataset.user_id, dataset.id)
         tmp_dir = tempfile.mkdtemp()
         zip_name = f"dataset_{dataset.id}.zip"
         zip_path = os.path.join(tmp_dir, zip_name)
