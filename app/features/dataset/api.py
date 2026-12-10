@@ -1,33 +1,64 @@
-from splent_framework.resources.generic_resource import create_resource
-from splent_framework.serialisers.serializer import Serializer
+from flask import current_app, jsonify
+from flask_restful import Resource
 
-from app.features.dataset.models import DataSet
-
-file_fields = {"file_id": "id", "file_name": "name", "size": "get_formatted_size"}
-file_serializer = Serializer(file_fields)
-
-dataset_fields = {
-    "dataset_id": "id",
-    "created": "created_at",
-    "name": "name",
-    "doi": "get_uvlhub_doi",
-    "files": "files",
-}
-
-dataset_serializer = Serializer(dataset_fields, related_serializers={"files": file_serializer})
+from app.features.api_keys.decorators import require_api_key
+from app.features.dataset.services import (
+    DataSetService,
+    PublishedDatasetService,
+    SizeService,
+)
 
 
-class DataSetResource(create_resource(DataSet, dataset_serializer)):
-    """Keep the legacy API resource name while querying the UVL subtype."""
+def serialize_dataset(dataset):
+    """Serialize a published dataset independently of its subtype."""
+    return {
+        "dataset_id": dataset.id,
+        "created": dataset.created_at.isoformat(),
+        "name": dataset.name(),
+        "doi": DataSetService().get_uvlhub_doi(dataset),
+        "files": [
+            {
+                "file_id": file.id,
+                "file_name": file.name,
+                "size": SizeService().get_human_readable_size(file.size),
+            }
+            for file in dataset.files()
+        ],
+    }
 
-    def __init__(self):
-        super().__init__()
-        # GenericResource derives its messages from model.__name__, which is
-        # now UVLDataset because DataSet is a compatibility alias.
-        self.model_name = "DataSet"
+
+class DataSetResource(Resource):
+    """Provide authenticated read access to published datasets."""
+
+    def get(self, id=None):
+        return current_app.make_response(self._get(id))
+
+    @require_api_key("read:datasets")
+    def _get(self, id=None):
+        service = PublishedDatasetService()
+
+        if id is None:
+            datasets = service.get_published_datasets()
+
+            return jsonify({"items": [serialize_dataset(dataset) for dataset in datasets]})
+
+        dataset = service.get_published_dataset(id)
+
+        if dataset is None:
+            return jsonify({"message": "DataSet not found"}), 404
+
+        return jsonify(serialize_dataset(dataset))
 
 
 def init_blueprint_api(api):
-    """Function to register resources with the provided Flask-RESTful Api instance."""
-    api.add_resource(DataSetResource, "/api/v1/datasets/", endpoint="datasets")
-    api.add_resource(DataSetResource, "/api/v1/datasets/<int:id>", endpoint="dataset")
+    """Register the dataset REST resources."""
+    api.add_resource(
+        DataSetResource,
+        "/api/v1/datasets/",
+        endpoint="datasets",
+    )
+    api.add_resource(
+        DataSetResource,
+        "/api/v1/datasets/<int:id>",
+        endpoint="dataset",
+    )

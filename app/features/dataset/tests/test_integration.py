@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from app.features.api_keys.services import ApiKeyService
 from app.features.auth.repositories import UserRepository
 from app.features.dataset.models import PublicationType
 from app.features.dataset.repositories import DataSetRepository, DOIMappingRepository, DSMetaDataRepository
@@ -198,36 +199,100 @@ def test_temp_file_delete_redirects_anonymous_visitors_to_login(test_client):
     assert "/login" in response.headers["Location"]
 
 
-def test_api_lists_every_dataset_with_its_files(test_client):
+def _api_headers(user_id, scopes=None):
+    _, plain_key = ApiKeyService().create_key(
+        user_id=user_id,
+        name="Dataset integration key",
+        scopes=scopes or ["read:datasets"],
+    )
+
+    return {"Authorization": f"Bearer {plain_key}"}
+
+
+def test_api_lists_only_published_datasets_with_their_files(test_client):
     user_id = _signup(test_client)
+
     with test_client.application.app_context():
-        first = _make_dataset(user_id, title="First dataset", doi="10.1234/first")
-        file_id = _attach_file(first, name="file1.uvl", size=2048).id
+        first = _make_dataset(
+            user_id,
+            title="First dataset",
+            doi="10.1234/first",
+        )
+
+        file_id = _attach_file(
+            first,
+            name="file1.uvl",
+            size=2048,
+        ).id
+
         _make_dataset(user_id, title="Second dataset")
 
-    response = test_client.get("/api/v1/datasets/")
+        headers = _api_headers(user_id)
+
+    response = test_client.get(
+        "/api/v1/datasets/",
+        headers=headers,
+    )
+
     payload = response.get_json()
 
     assert response.status_code == 200
-    assert {item["name"] for item in payload["items"]} == {"First dataset", "Second dataset"}
+    assert {item["name"] for item in payload["items"]} == {"First dataset"}
 
-    published = next(item for item in payload["items"] if item["name"] == "First dataset")
+    published = payload["items"][0]
+
     assert published["doi"].endswith("/doi/10.1234/first")
-    assert published["files"] == [{"file_id": file_id, "file_name": "file1.uvl", "size": "2.0 KB"}]
+
+    assert published["files"] == [
+        {
+            "file_id": file_id,
+            "file_name": "file1.uvl",
+            "size": "2.0 KB",
+        }
+    ]
+
     assert "created" in published
 
 
 def test_api_returns_a_single_dataset_or_404(test_client):
     user_id = _signup(test_client)
-    with test_client.application.app_context():
-        dataset_id = _make_dataset(user_id, title="Only dataset", doi="10.1234/only").id
 
-    found = test_client.get(f"/api/v1/datasets/{dataset_id}")
+    with test_client.application.app_context():
+        dataset_id = _make_dataset(
+            user_id,
+            title="Only dataset",
+            doi="10.1234/only",
+        ).id
+
+        draft_id = _make_dataset(
+            user_id,
+            title="Draft dataset",
+        ).id
+
+        headers = _api_headers(user_id)
+
+    found = test_client.get(
+        f"/api/v1/datasets/{dataset_id}",
+        headers=headers,
+    )
+
     assert found.status_code == 200
     assert found.get_json()["dataset_id"] == dataset_id
     assert found.get_json()["name"] == "Only dataset"
     assert found.get_json()["files"] == []
 
-    missing = test_client.get(f"/api/v1/datasets/{dataset_id + 999}")
+    missing = test_client.get(
+        f"/api/v1/datasets/{dataset_id + 999}",
+        headers=headers,
+    )
+
     assert missing.status_code == 404
     assert missing.get_json()["message"] == "DataSet not found"
+
+    draft = test_client.get(
+        f"/api/v1/datasets/{draft_id}",
+        headers=headers,
+    )
+
+    assert draft.status_code == 404
+    assert draft.get_json()["message"] == "DataSet not found"
