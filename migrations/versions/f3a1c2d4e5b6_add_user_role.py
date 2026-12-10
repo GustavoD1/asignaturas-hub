@@ -1,7 +1,7 @@
 """add user role
 
 Revision ID: f3a1c2d4e5b6
-Revises: 33b45e340d15
+Revises: f589a219e07b
 Create Date: 2026-12-07 10:00:00.000000
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = 'f3a1c2d4e5b6'
-down_revision = '33b45e340d15'
+down_revision = 'f589a219e07b'
 branch_labels = None
 depends_on = None
 

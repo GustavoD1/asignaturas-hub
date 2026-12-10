@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.features.auth.repositories import UserRepository
+from app.features.auth.services import UserSessionService
 
 pytestmark = pytest.mark.integration
 
@@ -17,8 +18,11 @@ pytestmark = pytest.mark.integration
 def _client_as(app, client, role):
     with app.app_context():
         user_id = UserRepository().create(email=f"{role}-{uuid.uuid4().hex}@example.com", password="1234", role=role).id
+        # Trunk's user loader only accepts "<id>:<token>" for a tracked session.
+        token = UserSessionService().create_session(user_id=user_id, user_agent="pytest", ip_address="127.0.0.1")
+        login_id = f"{user_id}:{token.session_token}"
     with client.session_transaction() as session:
-        session["_user_id"] = str(user_id)
+        session["_user_id"] = login_id
         session["_fresh"] = True
     return client
 

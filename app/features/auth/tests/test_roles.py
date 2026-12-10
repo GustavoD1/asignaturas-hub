@@ -10,6 +10,7 @@ from werkzeug.exceptions import Forbidden
 from app.features.auth.decorators import role_required
 from app.features.auth.models import User
 from app.features.auth.repositories import UserRepository
+from app.features.auth.services import UserSessionService
 
 pytestmark = pytest.mark.integration
 
@@ -19,7 +20,9 @@ def make_user(test_app):
     def create(role="user"):
         with test_app.app_context():
             user = UserRepository().create(email=f"{role}-{uuid.uuid4().hex}@example.com", password="1234", role=role)
-            return SimpleNamespace(id=user.id, email=user.email)
+            # Trunk's user loader only accepts "<id>:<token>" for a tracked session.
+            token = UserSessionService().create_session(user_id=user.id, user_agent="pytest", ip_address="127.0.0.1")
+            return SimpleNamespace(id=user.id, email=user.email, login_id=f"{user.id}:{token.session_token}")
 
     return create
 
@@ -33,7 +36,7 @@ def role_of(test_app, user_id):
 def client_as(test_client):
     def log_in(user):
         with test_client.session_transaction() as session:
-            session["_user_id"] = str(user.id)
+            session["_user_id"] = user.login_id
             session["_fresh"] = True
         return test_client
 
