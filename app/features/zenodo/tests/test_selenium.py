@@ -24,9 +24,15 @@ Two limits shape what can be asserted here:
   served from ``/zenodo/scripts/scripts.js`` and that URL 404s. It is not
   covered here for that reason.
 
+``/zenodo/test`` is admin-only and no admin is seeded, so the connection-check
+tests promote the seeded ``user1@example.com`` with ``rosemary user:promote``
+and demote it again afterwards.
+
 Everything below is read-only: no deposition is ever created through the
 browser.
 """
+
+import subprocess
 
 import pytest
 from selenium.webdriver.common.by import By
@@ -39,6 +45,9 @@ pytestmark = pytest.mark.e2e
 
 # Seeded datasets are all synchronized, and deposition ids mirror dataset ids.
 SEEDED_RECORDS = {"10.1234/dataset1": "1", "10.1234/dataset2": "2"}
+ADMIN_EMAIL = "user1@example.com"
+PASSWORD = "1234"
+LOGGED_IN = (By.CSS_SELECTOR, 'a[href="/logout"]')
 
 FETCH_CONNECTION_CHECK = """
 const done = arguments[arguments.length - 1];
@@ -46,6 +55,29 @@ fetch('/zenodo/test')
     .then(response => response.json().then(body => done({status: response.status, body: body})))
     .catch(error => done({status: -1, body: String(error)}));
 """
+
+
+FETCH_WITHOUT_FOLLOWING_REDIRECTS = """
+const done = arguments[arguments.length - 1];
+fetch('/zenodo/test', {redirect: 'manual'})
+    .then(response => done(response.type))
+    .catch(error => done(String(error)));
+"""
+
+
+@pytest.fixture
+def seeded_admin():
+    subprocess.run(["rosemary", "user:promote", ADMIN_EMAIL], check=True)
+    yield
+    subprocess.run(["rosemary", "user:promote", ADMIN_EMAIL, "--role", "user"], check=True)
+
+
+def _log_in_as_admin(driver, host):
+    driver.get(f"{host}/login")
+    driver.find_element(By.NAME, "email").send_keys(ADMIN_EMAIL)
+    driver.find_element(By.NAME, "password").send_keys(PASSWORD)
+    driver.find_element(By.ID, "submit").click()
+    WebDriverWait(driver, 15).until(EC.presence_of_element_located(LOGGED_IN))
 
 
 def _connection_check(driver, host):
@@ -60,14 +92,26 @@ def _record_url(deposition_id):
     return f"https://sandbox.zenodo.org/records/{deposition_id}"
 
 
-def test_connection_check_answers_anonymous_callers_with_a_success_flag():
+def test_connection_check_redirects_anonymous_callers_to_login():
     driver = initialize_driver()
     try:
         host = get_host_for_selenium_testing()
+        driver.get(host)
+        driver.set_script_timeout(30)
+
+        assert not driver.find_elements(*LOGGED_IN)
+        assert driver.execute_async_script(FETCH_WITHOUT_FOLLOWING_REDIRECTS) == "opaqueredirect"
+    finally:
+        close_driver(driver)
+
+
+def test_connection_check_answers_admins_with_a_success_flag(seeded_admin):
+    driver = initialize_driver()
+    try:
+        host = get_host_for_selenium_testing()
+        _log_in_as_admin(driver, host)
         result = _connection_check(driver, host)
 
-        # No session is established anywhere in this test.
-        assert not driver.find_elements(By.CSS_SELECTOR, 'a[href="/logout"]')
         assert result["status"] == 200
 
         body = result["body"]
@@ -78,10 +122,11 @@ def test_connection_check_answers_anonymous_callers_with_a_success_flag():
         close_driver(driver)
 
 
-def test_connection_check_failure_names_the_rejected_step_and_response_code():
+def test_connection_check_failure_names_the_rejected_step_and_response_code(seeded_admin):
     driver = initialize_driver()
     try:
         host = get_host_for_selenium_testing()
+        _log_in_as_admin(driver, host)
         body = _connection_check(driver, host)["body"]
 
         if body["success"]:

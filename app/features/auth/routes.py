@@ -1,8 +1,11 @@
-from flask import redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 
+from app import db
 from app.features.auth import auth_bp
-from app.features.auth.forms import LoginForm, SignupForm
+from app.features.auth.decorators import role_required
+from app.features.auth.forms import LoginForm, RoleForm, SignupForm
+from app.features.auth.models import User
 from app.features.auth.services import (
     AuthenticationService,
     AuthRateLimitService,
@@ -125,3 +128,27 @@ def _start_tracked_session(user, remember: bool = False) -> None:
     )
     user.session_token = user_session.session_token
     login_user(user, remember=remember)
+
+
+@auth_bp.route("/admin/users", methods=["GET"])
+@role_required("admin")
+def admin_users():
+    users = User.query.order_by(User.email).all()
+    return render_template("auth/admin_users.html", users=users, form=RoleForm())
+
+
+@auth_bp.route("/admin/users/<int:user_id>/role", methods=["POST"])
+@role_required("admin")
+def change_user_role(user_id):
+    user = User.query.get_or_404(user_id)
+    form = RoleForm()
+    if not form.validate_on_submit():
+        abort(400)
+    # Self-demotion could leave the platform without any admin.
+    if user.id == current_user.id and form.role.data != "admin":
+        flash("You cannot remove your own admin role.", "danger")
+        return redirect(url_for("auth.admin_users"))
+    user.role = form.role.data
+    db.session.commit()
+    flash(f"{user.email} is now {user.role}.", "success")
+    return redirect(url_for("auth.admin_users"))
