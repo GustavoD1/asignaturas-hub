@@ -115,6 +115,7 @@ def test_publication_type_none_is_the_documented_default_value():
     assert PublicationType.NONE.value == "none"
     assert PublicationType("article") is PublicationType.JOURNAL_ARTICLE
 
+
 def test_upload_dataset_publishes_when_deposition_response_contains_only_an_id(monkeypatch, tmp_path):
     feature_model = SimpleNamespace()
     dataset = SimpleNamespace(ds_meta_data_id=7, feature_models=[feature_model])

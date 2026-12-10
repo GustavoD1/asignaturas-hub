@@ -22,7 +22,7 @@ class ZenodoService(BaseService):
 
     def get_zenodo_url(self):
         return get_zenodo_api_url()
-    
+
     def get_zenodo_access_token(self):
         return os.getenv("ZENODO_ACCESS_TOKEN")
 
