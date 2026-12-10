@@ -70,34 +70,36 @@ class DataSetRepository(BaseRepository):
     def __init__(self):
         super().__init__(DataSet)
 
-    def get_synchronized(self, current_user_id: int) -> DataSet:
+    def get_synchronized(self, current_user_id: int) -> BaseDataset:
         return (
-            self.model.query.join(DSMetaData)
-            .filter(DataSet.user_id == current_user_id, DSMetaData.dataset_doi.isnot(None))
-            .order_by(self.model.created_at.desc())
+            BaseDataset.query.join(DSMetaData)
+            .filter(BaseDataset.user_id == current_user_id, DSMetaData.dataset_doi.isnot(None))
+            .order_by(BaseDataset.created_at.desc())
             .all()
         )
 
-    def get_unsynchronized(self, current_user_id: int) -> DataSet:
+    def get_unsynchronized(self, current_user_id: int) -> BaseDataset:
         return (
-            self.model.query.join(DSMetaData)
-            .filter(DataSet.user_id == current_user_id, DSMetaData.dataset_doi.is_(None))
-            .order_by(self.model.created_at.desc())
+            BaseDataset.query.join(DSMetaData)
+            .filter(BaseDataset.user_id == current_user_id, DSMetaData.dataset_doi.is_(None))
+            .order_by(BaseDataset.created_at.desc())
             .all()
         )
 
-    def get_unsynchronized_dataset(self, current_user_id: int, dataset_id: int) -> DataSet:
+    def get_unsynchronized_dataset(self, current_user_id: int, dataset_id: int) -> BaseDataset:
         return (
-            self.model.query.join(DSMetaData)
-            .filter(DataSet.user_id == current_user_id, DataSet.id == dataset_id, DSMetaData.dataset_doi.is_(None))
+            BaseDataset.query.join(DSMetaData)
+            .filter(
+                BaseDataset.user_id == current_user_id, BaseDataset.id == dataset_id, DSMetaData.dataset_doi.is_(None)
+            )
             .first()
         )
 
     def count_synchronized_datasets(self):
-        return self.model.query.join(DSMetaData).filter(DSMetaData.dataset_doi.isnot(None)).count()
+        return BaseDataset.query.join(DSMetaData).filter(DSMetaData.dataset_doi.isnot(None)).count()
 
     def count_unsynchronized_datasets(self):
-        return self.model.query.join(DSMetaData).filter(DSMetaData.dataset_doi.is_(None)).count()
+        return BaseDataset.query.join(DSMetaData).filter(DSMetaData.dataset_doi.is_(None)).count()
 
     def paginate_for_user(self, user_id: int, page: int, per_page: int):
         return (
@@ -111,9 +113,9 @@ class DataSetRepository(BaseRepository):
 
     def latest_synchronized(self):
         return (
-            self.model.query.join(DSMetaData)
+            BaseDataset.query.join(DSMetaData)
             .filter(DSMetaData.dataset_doi.isnot(None))
-            .order_by(desc(self.model.id))
+            .order_by(desc(BaseDataset.id))
             .limit(5)
             .all()
         )
