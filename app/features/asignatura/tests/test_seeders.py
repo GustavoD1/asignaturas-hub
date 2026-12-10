@@ -21,26 +21,31 @@ from app.features.dataset.models import DSMetaData
 EXAMPLE_FILES = sorted(EXAMPLES_DIR.glob("*.json"))
 
 
+@pytest.mark.unit
 def test_exactly_47_example_files_exist():
     assert len(EXAMPLE_FILES) == EXPECTED_SUBJECTS
 
 
+@pytest.mark.unit
 @pytest.mark.parametrize("path", EXAMPLE_FILES, ids=lambda path: path.stem)
 def test_each_example_is_valid_json(path):
     # One validation behaviour per subject; no DB or network.
     validate_asignatura_json(path.read_bytes())
 
 
+@pytest.mark.unit
 @pytest.mark.parametrize("path", EXAMPLE_FILES, ids=lambda path: path.stem)
 def test_each_json_code_matches_its_filename(path):
     assert json.loads(path.read_text(encoding="utf-8"))["codigo"] == path.stem
 
 
+@pytest.mark.unit
 def test_example_codes_are_unique():
     codes = [json.loads(p.read_text(encoding="utf-8"))["codigo"] for p in EXAMPLE_FILES]
     assert len(set(codes)) == len(codes)
 
 
+@pytest.mark.unit
 def test_reader_rejects_an_empty_directory(tmp_path):
     with pytest.raises(ValueError, match="Expected 47"):
         load_example_subjects(tmp_path)

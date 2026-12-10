@@ -7,6 +7,8 @@ from app.features.asignatura.models import AsignaturaDataset
 from app.features.dataset.models import UVLDataset
 from app.features.explore.serializers import serialize_explore_dataset
 
+pytestmark = pytest.mark.unit
+
 
 def _make_asignatura_stub(doi="10.1234/test-asignatura"):
     """Build an isolated AsignaturaDataset stub without a database."""
