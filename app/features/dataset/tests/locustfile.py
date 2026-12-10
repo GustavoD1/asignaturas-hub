@@ -1,3 +1,4 @@
+import os
 import random
 
 from locust import HttpUser, TaskSet, between, task
@@ -26,6 +27,13 @@ class DatasetBehavior(TaskSet):
     """
 
     def on_start(self):
+        api_key = os.environ.get("DATASET_API_LOAD_TEST_KEY")
+
+        if not api_key:
+            raise RuntimeError("DATASET_API_LOAD_TEST_KEY environment variable is required.")
+
+        self.api_headers = {"Authorization": f"Bearer {api_key}"}
+
         self.dataset_ids = list(FALLBACK_DATASET_IDS)
         self.dois = list(FALLBACK_DOIS)
         self.login()
@@ -53,7 +61,11 @@ class DatasetBehavior(TaskSet):
 
     def discover_catalog(self):
         """Read the seeded dataset ids and DOIs instead of hardcoding them."""
-        response = self.client.get("/api/v1/datasets/", name="/api/v1/datasets/")
+        response = self.client.get(
+            "/api/v1/datasets/",
+            name="/api/v1/datasets/",
+            headers=self.api_headers,
+        )
         if response.status_code != 200:
             print(f"Dataset API listing failed: {response.status_code}")
             return
@@ -72,6 +84,47 @@ class DatasetBehavior(TaskSet):
         if dois:
             self.dois = dois
 
+    def _api_get(self, path, name, params=None):
+        """Perform an authenticated API request."""
+
+        with self.client.get(
+            path,
+            name=name,
+            headers=self.api_headers,
+            params=params,
+            catch_response=True,
+        ) as response:
+            if response.status_code == 200:
+                try:
+                    payload = response.json()
+                except ValueError:
+                    response.failure("API response is not valid JSON")
+                    return
+
+                expected_field = "dataset_id" if name == "/api/v1/datasets/[id]" else "items"
+
+                if not isinstance(payload, dict) or expected_field not in payload:
+                    response.failure("Unexpected API response structure")
+                    return
+
+                response.success()
+
+            elif response.status_code == 429:
+                response.request_meta["name"] = f"{name} [429]"
+
+                try:
+                    retry_after = int(response.headers.get("Retry-After", "0"))
+                except ValueError:
+                    retry_after = 0
+
+                if retry_after > 0:
+                    response.success()
+                else:
+                    response.failure("Invalid or missing Retry-After header")
+
+            else:
+                response.failure(f"Unexpected HTTP status: {response.status_code}")
+
     @task(6)
     def view_dataset_by_doi(self):
         doi = random.choice(self.dois)
@@ -87,16 +140,29 @@ class DatasetBehavior(TaskSet):
 
     @task(3)
     def api_list_datasets(self):
-        response = self.client.get("/api/v1/datasets/", name="/api/v1/datasets/")
-        if response.status_code != 200:
-            print(f"Dataset API listing failed: {response.status_code}")
+        self._api_get(
+            "/api/v1/datasets/",
+            name="/api/v1/datasets/",
+        )
 
     @task(3)
     def api_get_dataset(self):
         dataset_id = random.choice(self.dataset_ids)
-        response = self.client.get(f"/api/v1/datasets/{dataset_id}", name="/api/v1/datasets/[id]")
-        if response.status_code != 200:
-            print(f"Dataset API detail failed: {response.status_code}")
+
+        self._api_get(
+            f"/api/v1/datasets/{dataset_id}",
+            name="/api/v1/datasets/[id]",
+        )
+
+    @task(3)
+    def api_search_datasets(self):
+        query = random.choice(["dataset", "model", "software", ""])
+
+        self._api_get(
+            "/api/v1/search",
+            name="/api/v1/search",
+            params={"q": query},
+        )
 
     @task(2)
     def open_upload_form(self):
