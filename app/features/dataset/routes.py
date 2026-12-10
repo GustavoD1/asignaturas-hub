@@ -150,4 +150,7 @@ def get_unsynchronized_dataset(dataset_id):
     if not dataset:
         abort(404)
 
+    if dataset.dataset_type == "asignatura":
+        return redirect(url_for("asignatura.edit_dataset", dataset_id=dataset_id))
+
     return render_template("dataset/view_dataset.html", dataset=dataset)
