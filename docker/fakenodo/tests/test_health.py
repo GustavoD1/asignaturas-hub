@@ -1,6 +1,9 @@
 import unittest
 
-from app import app
+import pytest
+from fakenodo_app import app
+
+pytestmark = pytest.mark.integration
 
 
 class HealthTests(unittest.TestCase):
