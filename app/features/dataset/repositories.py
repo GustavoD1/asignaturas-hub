@@ -6,7 +6,15 @@ from flask_login import current_user
 from splent_framework.repositories.BaseRepository import BaseRepository
 from sqlalchemy import desc
 
-from app.features.dataset.models import Author, DataSet, DOIMapping, DSDownloadRecord, DSMetaData, DSViewRecord
+from app.features.dataset.models import (
+    Author,
+    BaseDataset,
+    DataSet,
+    DOIMapping,
+    DSDownloadRecord,
+    DSMetaData,
+    DSViewRecord,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -117,3 +125,29 @@ class DOIMappingRepository(BaseRepository):
 
     def get_new_doi(self, old_doi: str) -> str:
         return self.model.query.filter_by(dataset_doi_old=old_doi).first()
+
+
+class PublishedDatasetRepository(BaseRepository):
+    """Provide read access to published datasets of any supported type."""
+
+    def __init__(self):
+        super().__init__(BaseDataset)
+
+    def _published_query(self):
+        return self.model.query.join(self.model.ds_meta_data).filter(
+            DSMetaData.dataset_doi.isnot(None),
+            DSMetaData.dataset_doi != "",
+        )
+
+    def get_published_datasets(self):
+        return (
+            self._published_query()
+            .order_by(
+                self.model.created_at.desc(),
+                self.model.id.desc(),
+            )
+            .all()
+        )
+
+    def get_published_dataset(self, dataset_id: int):
+        return self._published_query().filter(self.model.id == dataset_id).first()

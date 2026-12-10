@@ -17,6 +17,7 @@ from app.features.dataset.repositories import (
     DSDownloadRecordRepository,
     DSMetaDataRepository,
     DSViewRecordRepository,
+    PublishedDatasetRepository,
 )
 from app.features.featuremodel.repositories import FeatureModelRepository, FMMetaDataRepository
 from app.features.hubfile.repositories import (
@@ -347,3 +348,16 @@ class SizeService:
             return f"{round(size / (1024 ** 2), 2)} MB"
         else:
             return f"{round(size / (1024 ** 3), 2)} GB"
+
+
+class PublishedDatasetService:
+    """Expose published datasets independently of their concrete subtype."""
+
+    def __init__(self):
+        self.repository = PublishedDatasetRepository()
+
+    def get_published_datasets(self):
+        return self.repository.get_published_datasets()
+
+    def get_published_dataset(self, dataset_id: int):
+        return self.repository.get_published_dataset(dataset_id)
