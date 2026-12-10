@@ -48,6 +48,9 @@
           path.data: /var/lib/elasticsearch
           path.logs: /var/log/elasticsearch
           xpack.security.enabled: false
+          # The Debian package can pre-populate TLS settings in the keystore.
+          xpack.security.http.ssl.enabled: false
+          xpack.security.transport.ssl.enabled: false
       register: elasticsearch_settings
 
     - name: Set the development JVM heap
