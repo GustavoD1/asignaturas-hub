@@ -37,7 +37,7 @@ class ChangePasswordForm(FlaskForm):
             DataRequired(message="New password is required."),
             Length(min=8, message="New password must be at least 8 characters long."),
         ],
-    ) 
+    )
     confirm_password = PasswordField(
         "Confirm New Password",
         validators=[
