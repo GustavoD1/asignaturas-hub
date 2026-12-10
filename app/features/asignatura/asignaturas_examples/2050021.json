@@ -1,0 +1,18 @@
+{
+  "codigo": "2050021",
+  "nombre": "Modelado y Simulación Numérica",
+  "curso": 3,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "ALVARO DOMINGUEZ GUTIERREZ",
+    "BELEN MEDRANO GARFIA",
+    "JOSE RAMON PORTILLO FERNANDEZ",
+    "JUAN VICENTE GUTIERREZ SANTACREU",
+    "PABLO TERRON QUINTERO",
+    "VICTOR DIAZ GIL"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050021"
+}

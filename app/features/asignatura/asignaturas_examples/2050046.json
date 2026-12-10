@@ -1,0 +1,18 @@
+{
+  "codigo": "2050046",
+  "nombre": "Introducción a la Ingeniería del Software y los Sistemas de Información I",
+  "curso": 2,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ALEJANDRO FERNANDEZ-MONTES GONZALEZ",
+    "ALFONSO EDUARDO MARQUEZ CHAMORRO",
+    "ANA BELEN SANCHEZ JEREZ",
+    "DAMIAN FERNANDEZ CERERO",
+    "FRANCISCO JAVIER ORTEGA RODRIGUEZ",
+    "INMACULADA CONCEPCION HERNANDEZ SALMERON"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050046"
+}

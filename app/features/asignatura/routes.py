@@ -97,11 +97,11 @@ def validate_upload():
 
 
 @asignatura_bp.route("/asignatura/download/<int:dataset_id>", methods=["GET"])
-@login_required
 def download_dataset(dataset_id):
     dataset = asignatura_service.get_or_404(dataset_id)
 
-    if dataset.user_id != current_user.id:
+    is_owner = current_user.is_authenticated and dataset.user_id == current_user.id
+    if not dataset.ds_meta_data.dataset_doi and not is_owner:
         abort(404)
 
     try:

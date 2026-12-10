@@ -1,0 +1,18 @@
+{
+  "codigo": "2050016",
+  "nombre": "Arquitectura e Integración de Sistemas Software",
+  "curso": 2,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ADELA DEL RIO ORTEGA",
+    "ALFONSO EDUARDO MARQUEZ CHAMORRO",
+    "ANA BELEN SANCHEZ JEREZ",
+    "ANTONIO RUIZ CORTES",
+    "IRENE BEDILIA ESTRADA TORRES",
+    "SERGIO SEGURA RUEDA"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050016"
+}

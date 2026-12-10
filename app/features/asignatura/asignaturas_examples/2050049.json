@@ -1,0 +1,16 @@
+{
+  "codigo": "2050049",
+  "nombre": "Diseño y Pruebas II",
+  "curso": 3,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "JOSE GONZALEZ ENRIQUEZ",
+    "MANUEL JESUS JIMENEZ NAVARRO",
+    "PATRICIA JIMENEZ AGUIRRE",
+    "RAFAEL CORCHUELO GIL"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050049"
+}

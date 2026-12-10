@@ -1,0 +1,17 @@
+{
+  "codigo": "2050039",
+  "nombre": "Ingeniería del Software y Práctica Profesional",
+  "curso": 4,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ANTONIO RUIZ CORTES",
+    "CARLOS GUILLERMO MÜLLER CEJAS",
+    "CRISTINA CABANILLAS MACIAS",
+    "IRENE BEDILIA ESTRADA TORRES",
+    "PABLO FERNANDEZ MONTES"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050039"
+}

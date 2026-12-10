@@ -1,10 +1,16 @@
 """HTTP integration tests for explore via the Flask test client."""
 
 from datetime import datetime
+from urllib.parse import urlsplit
 
 import pytest
 
 from app import db
+from app.features.asignatura.models import (
+    Asignatura,
+    AsignaturaDataset,
+    AsignaturaFile,
+)
 from app.features.auth.models import User
 from app.features.dataset.models import Author, DataSet, DSMetaData, PublicationType
 from app.features.featuremodel.models import FeatureModel, FMMetaData
@@ -131,3 +137,107 @@ def test_search_without_a_json_body_behaves_like_an_unfiltered_search(test_app, 
         "Car Configurator",
         "Smart Home",
     ]
+
+
+def test_search_returns_published_asignatura_dataset(
+    test_app,
+    test_client,
+):
+    with test_app.app_context():
+        metadata = DSMetaData(
+            title="Software Subjects",
+            description="Academic software engineering subjects",
+            publication_type=PublicationType.JOURNAL_ARTICLE,
+            dataset_doi="10.1234/test-asignatura",
+            tags="software,education",
+        )
+
+        dataset = AsignaturaDataset(
+            user_id=_owner().id,
+            ds_meta_data=metadata,
+            created_at=datetime(2024, 6, 1),
+        )
+
+        stored_file = AsignaturaFile(
+            name="1234567.json",
+            checksum="a" * 64,
+            size=256,
+        )
+
+        subject = Asignatura(
+            archivo=stored_file,
+            codigo="1234567",
+            nombre="Software Engineering",
+            curso=4,
+            duracion="C1",
+            creditos=6,
+            tipo_formacion="OB",
+            departamento="Computer Science",
+            profesores=["Test Professor"],
+            url_ficha="https://example.com/subjects/1234567",
+        )
+
+        dataset.asignatura_files.append(stored_file)
+        dataset.asignaturas.append(subject)
+
+        db.session.add(dataset)
+        db.session.commit()
+
+        dataset_id = dataset.id
+
+    response = test_client.post(
+        "/explore",
+        json={"query": "Software"},
+    )
+
+    assert response.status_code == 200
+
+    payload = response.get_json()
+
+    assert len(payload) == 1
+    assert payload[0]["id"] == dataset_id
+    assert payload[0]["title"] == "Software Subjects"
+    assert payload[0]["description"] == ("Academic software engineering subjects")
+    assert payload[0]["tags"] == ["software", "education"]
+    assert payload[0]["dataset_type"] == "asignatura"
+
+    assert payload[0]["publication_type"] == "Journal Article"
+
+    assert payload[0]["files_count"] == 1
+
+    assert payload[0]["total_size_in_bytes"] == 256
+
+    # Published subject datasets have a public detail page.
+    assert payload[0]["url"].endswith("/doi/10.1234/test-asignatura/")
+
+    download_path = f"/asignatura/download/{dataset_id}"
+    assert payload[0]["download"] == download_path
+
+    # Follow the public detail link returned by Explore.
+    detail_path = urlsplit(payload[0]["url"]).path
+    detail_response = test_client.get(detail_path)
+
+    assert detail_response.status_code == 200
+
+    # Shared dataset metadata.
+    assert b"Software Subjects" in detail_response.data
+    assert b"Academic software engineering subjects" in detail_response.data
+
+    # Asignatura-specific academic information.
+    assert b"Subjects" in detail_response.data
+    assert b"1234567" in detail_response.data
+    assert b"Software Engineering" in detail_response.data
+    assert b"Computer Science" in detail_response.data
+    assert b"Test Professor" in detail_response.data
+
+    # UVL-specific controls should not appear.
+    assert b"Syntax check" not in detail_response.data
+
+    # The public detail page exposes the same download link as Explore.
+    assert f'href="{download_path}"'.encode() in detail_response.data
+
+    # The public DOI must appear in the shared metadata.
+    assert b"/doi/10.1234/test-asignatura/" in detail_response.data
+
+    # The shared DOI copy button must be present exactly once.
+    assert detail_response.data.count(b'id="dataset_public_url"') == 1

@@ -1,0 +1,19 @@
+{
+  "codigo": "2050002",
+  "nombre": "Cálculo Infinitesimal y Numérico",
+  "curso": 1,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "BEATRIZ SILVA GALLARDO",
+    "EMMANUEL JEAN BRIAND",
+    "JESUS BAENA GOMEZ",
+    "JOSE MARIA UCHA ENRIQUEZ",
+    "OLVIDO DELGADO GARRIDO",
+    "RAFAEL ROBLES ARIAS",
+    "ROSARIO ARRIOLA HERNANDEZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050002"
+}

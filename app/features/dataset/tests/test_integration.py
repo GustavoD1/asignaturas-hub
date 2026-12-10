@@ -111,6 +111,11 @@ def test_doi_landing_page_renders_the_dataset_and_sets_a_view_cookie(test_client
     response = test_client.get("/doi/10.1234/findable/")
     body = response.get_data(as_text=True)
 
+    # The shared metadata must display the public DOI.
+    assert b"/doi/10.1234/findable/" in response.data
+
+    # The shared DOI copy button must be present exactly once.
+    assert response.data.count(b'id="dataset_public_url"') == 1
     assert response.status_code == 200
     assert "Findable dataset" in body
     assert "view_cookie" in response.headers.get("Set-Cookie", "")

@@ -1,0 +1,15 @@
+{
+  "codigo": "2050043",
+  "nombre": "Seguridad en Sistemas Informáticos y en Internet",
+  "curso": 4,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ANGEL JESUS VARELA VACA",
+    "BELEN RAMOS GUTIERREZ",
+    "RAFAEL CEBALLOS GUERRERO"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050043"
+}

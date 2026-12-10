@@ -1,0 +1,24 @@
+{
+  "codigo": "2050023",
+  "nombre": "Arquitectura y Servicios de Redes",
+  "curso": 3,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": [
+    "ADRIAN ESTRADA PEREZ",
+    "ALEJANDRO CASADO GALAN",
+    "ANDREEA MADALINA OPRESCU POPESCU",
+    "ANTONIO MARTIN MONTES",
+    "ANTONIO PAREJO MATOS",
+    "DANIEL MARTIN FERNANDEZ",
+    "ENRIQUE DORRONZORO ZUBIETE",
+    "JAIME BENJUMEA MONDEJAR",
+    "JUAN ANTONIO CASTRO GARCIA",
+    "MARIA ZAMORA LORENCE",
+    "NOELIA NAVARRO MORENO",
+    "SERGIO MARTIN GUILLEN"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050023"
+}

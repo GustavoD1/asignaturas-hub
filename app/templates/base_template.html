@@ -115,6 +115,15 @@ chico sundermann">
                         </a>
                     </li>
 
+                    {% if current_user.role == 'admin' %}
+                    <li class="sidebar-item {{ 'active' if request.endpoint == 'auth.admin_users' else '' }}">
+                        <a class="sidebar-link" href="{{ url_for('auth.admin_users') }}">
+                            <i class="align-middle" data-feather="shield"></i> <span
+                                class="align-middle">Manage users</span>
+                        </a>
+                    </li>
+                    {% endif %}
+
                     <li class="sidebar-item">
                         <a class="sidebar-link" href="{{ url_for('auth.logout') }}">
                             <i class="align-middle" data-feather="log-out"></i> <span

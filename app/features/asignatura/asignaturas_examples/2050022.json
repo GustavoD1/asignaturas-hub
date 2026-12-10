@@ -1,0 +1,18 @@
+{
+  "codigo": "2050022",
+  "nombre": "Procesamiento de Señales Multimedia",
+  "curso": 3,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": [
+    "ALBERTO JESUS MOLINA CANTERO",
+    "ALBERTO OLMO FERNANDEZ",
+    "ALEJANDRO CASADO GALAN",
+    "DANIEL MARTIN FERNANDEZ",
+    "JAVIER MARIA MORA MERCHAN",
+    "MANUEL MERINO MONGE"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050022"
+}

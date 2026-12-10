@@ -1,6 +1,8 @@
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, PasswordField, StringField, SubmitField
+from wtforms import BooleanField, PasswordField, SelectField, StringField, SubmitField
 from wtforms.validators import DataRequired, Email, Length
+
+from app.features.auth.models import ROLES
 
 
 class SignupForm(FlaskForm):
@@ -16,3 +18,7 @@ class LoginForm(FlaskForm):
     password = PasswordField("Password", validators=[DataRequired()])
     remember_me = BooleanField("Remember me")
     submit = SubmitField("Login")
+
+
+class RoleForm(FlaskForm):
+    role = SelectField("Role", choices=[(role, role) for role in ROLES], validators=[DataRequired()])

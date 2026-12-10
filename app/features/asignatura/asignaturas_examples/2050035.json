@@ -1,0 +1,19 @@
+{
+  "codigo": "2050035",
+  "nombre": "Planificación y Gestión de Proyectos Informáticos",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ANTONIO MARTINEZ ROJAS",
+    "JESUS TORRES VALDERRAMA",
+    "JOSE GONZALEZ ENRIQUEZ",
+    "JUAN MANUEL CORDERO VALLE",
+    "MARÍA DOLORES ACUÑA GARRIDO",
+    "MARIA JOSE ESCALONA CUARESMA",
+    "NICOLAS SANCHEZ GOMEZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050035"
+}
