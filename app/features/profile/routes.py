@@ -2,11 +2,14 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from splent_framework.utils.form_helpers import form_error, form_success
 
-from app.features.auth.models import UserSession
 from app.features.auth.services import AuthenticationService, UserSessionService
 from app.features.profile import profile_bp
 from app.features.profile.forms import SessionActionForm, UserProfileForm
-from app.features.profile.services import UserProfileService, build_session_view_items
+from app.features.profile.services import (
+    UserProfileService,
+    build_session_view_items,
+    get_owned_session,
+)
 
 user_session_service = UserSessionService()
 authentication_service = AuthenticationService()
@@ -69,10 +72,11 @@ def revoke_session(session_id: int):
     if not form.validate_on_submit():
         abort(400)
 
-    target_session = UserSession.query.filter_by(
-        id=session_id,
+    target_session = get_owned_session(
+        user_session_service=user_session_service,
+        session_id=session_id,
         user_id=current_user.id,
-    ).first()
+    )
     if not target_session:
         abort(404)
 

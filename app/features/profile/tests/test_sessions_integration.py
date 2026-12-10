@@ -336,8 +336,16 @@ def test_closed_session_and_remember_cookie_rejected_on_protected_pages(test_cli
         ).first()
         session_b_id = session_b.id
 
-    # Device B initially accesses protected page
-    assert device_b.get(PROTECTED_URL, follow_redirects=False).status_code == 200
+    # Capture Device B's remember_token BEFORE revoking the session
+    remember_cookie = device_b.get_cookie("remember_token")
+    assert remember_cookie is not None
+    saved_remember_token = remember_cookie.value
+    assert saved_remember_token
+
+    # Sanity check: before revocation, a fresh client with ONLY remember_token can access protected pages
+    pre_revoke_client = app.test_client()
+    pre_revoke_client.set_cookie("remember_token", saved_remember_token)
+    assert pre_revoke_client.get(PROTECTED_URL, follow_redirects=False).status_code == 200
 
     # Device A closes Device B's session from the profile page
     csrf_token = _get_sessions_csrf_token(device_a)
@@ -354,9 +362,10 @@ def test_closed_session_and_remember_cookie_rejected_on_protected_pages(test_cli
     if rejected_session.status_code == 302:
         assert "/login" in rejected_session.headers["Location"]
 
-    # 2. Device B is also rejected when falling back solely to its remember_token cookie
-    device_b.delete_cookie("session")
-    rejected_remember = device_b.get(PROTECTED_URL, follow_redirects=False)
+    # 2. A brand-new independent client presenting the saved remember_token cookie is also rejected
+    independent_client = app.test_client()
+    independent_client.set_cookie("remember_token", saved_remember_token)
+    rejected_remember = independent_client.get(PROTECTED_URL, follow_redirects=False)
     assert rejected_remember.status_code in (302, 401)
     if rejected_remember.status_code == 302:
         assert "/login" in rejected_remember.headers["Location"]

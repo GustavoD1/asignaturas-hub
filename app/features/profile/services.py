@@ -45,3 +45,8 @@ def build_session_view_items(sessions, current_session_token: str | None) -> lis
             }
         )
     return items
+
+
+def get_owned_session(user_session_service, session_id: int, user_id: int):
+    sessions = user_session_service.get_user_sessions(user_id)
+    return next((s for s in sessions if s.id == session_id), None)
