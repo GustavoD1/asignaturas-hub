@@ -401,3 +401,24 @@ class DepositionTests(unittest.TestCase):
         self.assertFalse(draft["submitted"])
         self.assertNotIn("doi", draft)
         self.assertEqual(self.client.get(original_url).get_json(), original)
+
+    def test_record_becomes_available_after_publication(self):
+        metadata = {"title": "Public record"}
+        created = self.client.post(DEPOSITIONS_URL, json={"metadata": metadata})
+        self.assertEqual(created.status_code, 201)
+        deposition_id = created.get_json()["id"]
+        record_url = f"/records/{deposition_id}"
+
+        self.assertEqual(self.client.get(record_url).status_code, 404)
+
+        published = self.client.post(f"{DEPOSITIONS_URL}/{deposition_id}/actions/publish")
+        self.assertEqual(published.status_code, 202)
+
+        record = self.client.get(record_url)
+        self.assertEqual(record.status_code, 200)
+        self.assertEqual(record.get_json(), published.get_json())
+
+    def test_unknown_record_returns_404(self):
+        response = self.client.get("/records/999999")
+
+        self.assertEqual(response.status_code, 404)

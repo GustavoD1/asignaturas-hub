@@ -40,6 +40,7 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from tests.selenium_support import close_driver, get_host_for_selenium_testing, initialize_driver
+from app.features.zenodo.urls import get_zenodo_record_url
 
 pytestmark = pytest.mark.e2e
 
@@ -88,8 +89,7 @@ def _connection_check(driver, host):
 
 
 def _record_url(deposition_id):
-    # Development points at the Zenodo sandbox rather than production.
-    return f"https://sandbox.zenodo.org/records/{deposition_id}"
+    return get_zenodo_record_url(deposition_id)
 
 
 def test_connection_check_redirects_anonymous_callers_to_login():

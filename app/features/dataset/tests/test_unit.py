@@ -73,10 +73,33 @@ def test_get_zenodo_url_is_none_without_a_deposition_id():
     assert DataSet.get_zenodo_url(dataset) is None
 
 
-def test_get_zenodo_url_points_at_the_deposition_record():
+@pytest.mark.parametrize(
+    "flask_env, configured_api_url, expected_url",
+    [
+        ("production", None, "https://zenodo.org/records/42"),
+        ("development", None, "https://sandbox.zenodo.org/records/42"),
+        (
+            "development",
+            "http://fakenodo:5000/api/deposit/depositions",
+            "/fakenodo/records/42",
+        ),
+        (
+            "development",
+            "https://zenodo.org/api/deposit/depositions",
+            "https://zenodo.org/records/42",
+        ),
+    ],
+)
+def test_get_zenodo_url_uses_configured_destination(monkeypatch, flask_env, configured_api_url, expected_url):
+    monkeypatch.setenv("FLASK_ENV", flask_env)
+    if configured_api_url is None:
+        monkeypatch.delenv("ZENODO_API_URL", raising=False)
+    else:
+        monkeypatch.setenv("ZENODO_API_URL", configured_api_url)
+
     dataset = SimpleNamespace(ds_meta_data=SimpleNamespace(deposition_id=42, dataset_doi="10.1234/dataset1"))
 
-    assert DataSet.get_zenodo_url(dataset) == "https://zenodo.org/record/42"
+    assert DataSet.get_zenodo_url(dataset) == expected_url
 
 
 def test_files_and_sizes_are_aggregated_across_feature_models():

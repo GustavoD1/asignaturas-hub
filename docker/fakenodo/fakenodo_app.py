@@ -152,6 +152,14 @@ def create_app():  # permite que cada test de depósitos arranque con su propio 
         }
         return jsonify(response), 201
 
+    @app.get("/records/<int:deposition_id>")
+    def get_published_record(deposition_id):
+        deposition = depositions.get(deposition_id)
+        if deposition is None or not deposition["submitted"]:
+            return jsonify({"message": "Published record not found."}), 404
+
+        return jsonify(deposition)
+
     return app
 
 
