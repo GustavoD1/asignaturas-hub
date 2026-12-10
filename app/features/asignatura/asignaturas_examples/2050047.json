@@ -1,0 +1,20 @@
+{
+  "codigo": "2050047",
+  "nombre": "Introducción a la Ingeniería del Software y los Sistemas de Información II",
+  "curso": 2,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ALEJANDRO FERNANDEZ-MONTES GONZALEZ",
+    "ANTONIO RODRIGUEZ RUIZ",
+    "DAMIAN FERNANDEZ CERERO",
+    "FERMIN CRUZ MATA",
+    "FRANCISCO JOSE DOMINGUEZ MAYO",
+    "LUIS MIGUEL SORIA MORILLO",
+    "MANUEL GARCIA ROMERO",
+    "OCTAVIO MARTIN DIAZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050047"
+}

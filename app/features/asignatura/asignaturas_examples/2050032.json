@@ -1,0 +1,16 @@
+{
+  "codigo": "2050032",
+  "nombre": "Evolución y Gestión de la Configuración",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "DAVID FELIPE BENAVIDES CUEVAS",
+    "DAVID ROMERO ORGANVIDEZ",
+    "JESUS MORENO LEON",
+    "JOSE MANUEL SANCHEZ RUIZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050032"
+}

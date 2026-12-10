@@ -1,0 +1,11 @@
+{
+  "codigo": "2050028",
+  "nombre": "Ampliación de Administración de Empresas",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "ORGANIZACIÓN INDUSTRIAL Y GESTIÓN DE EMPRESAS I",
+  "profesores": ["RICARDO GALAN DE VEGA"],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050028"
+}

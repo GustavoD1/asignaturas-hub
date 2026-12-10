@@ -1,0 +1,21 @@
+{
+  "codigo": "2050006",
+  "nombre": "Administración de Empresas",
+  "curso": 1,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "ORGANIZACIÓN INDUSTRIAL Y GESTIÓN DE EMPRESAS I",
+  "profesores": [
+    "ANTONIO PLACIDO MORENO BELTRAN",
+    "CARMEN BAENA SANCHEZ",
+    "JESUS RACERO MORENO",
+    "JOSE MANUEL MOLINA PARIENTE",
+    "JOSE MIGUEL VIVES MARTINEZ",
+    "MARIA DEL ROCIO HEREDIA LUCAS",
+    "PABLO SORIANO LOPEZ",
+    "SEBASTIAN LOZANO SEGURA",
+    "VICENTE GONZALEZ-PRIDA DIAZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050006"
+}

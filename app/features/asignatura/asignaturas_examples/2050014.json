@@ -1,0 +1,19 @@
+{
+  "codigo": "2050014",
+  "nombre": "Sistemas Operativos",
+  "curso": 2,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ANTONIO MANUEL GUTIERREZ FERNANDEZ",
+    "DAVID GUTIERREZ AVILES",
+    "JOSE ANTONIO PEREZ CASTELLANOS",
+    "LETICIA MORALES TRUJILLO",
+    "MARIA ELENA MOLINA REYES",
+    "PABLO NEIRA AYUSO",
+    "RAFAEL CORCHUELO GIL"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050014"
+}

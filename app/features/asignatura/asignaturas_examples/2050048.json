@@ -1,0 +1,17 @@
+{
+  "codigo": "2050048",
+  "nombre": "Diseño y Pruebas I",
+  "curso": 3,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "CARLOS GUILLERMO MÜLLER CEJAS",
+    "IRENE BEDILIA ESTRADA TORRES",
+    "JOSÉ ANTONIO PAREJO MAESTRE",
+    "JOSE M GARCIA RODRIGUEZ",
+    "MANUEL RESINAS ARIAS DE REYNA"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050048"
+}

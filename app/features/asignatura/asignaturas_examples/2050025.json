@@ -1,0 +1,16 @@
+{
+  "codigo": "2050025",
+  "nombre": "Modelado y Visualización Gráfica",
+  "curso": 3,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "BELEN MEDRANO GARFIA",
+    "FRANCISCO JOSE PLANAS HERNANDEZ",
+    "MARIA DEL ROCIO GONZALEZ DIAZ",
+    "MARIA NIEVES ATIENZA MARTINEZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050025"
+}

@@ -1,0 +1,22 @@
+{
+  "codigo": "2050013",
+  "nombre": "Redes de Computadores",
+  "curso": 2,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "TECNOLOGÍA ELECTRÓNICA",
+  "profesores": [
+    "ADRIAN ESTRADA PEREZ",
+    "ENRIQUE DORRONZORO ZUBIETE",
+    "JORGE ROPERO RODRIGUEZ",
+    "JUAN ANTONIO CASTRO GARCIA",
+    "MARIA DEL CARMEN ROMERO TERNERO",
+    "MARIA DOLORES HERNANDEZ VELAZQUEZ",
+    "MARIA ZAMORA LORENCE",
+    "NATALIA MORENO NARANJO",
+    "SAMUEL YANES LUIS",
+    "SERGIO MARTIN GUILLEN"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050013"
+}

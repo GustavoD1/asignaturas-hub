@@ -5,6 +5,11 @@ from datetime import datetime
 import pytest
 
 from app import db
+from app.features.asignatura.models import (
+    Asignatura,
+    AsignaturaDataset,
+    AsignaturaFile,
+)
 from app.features.auth.models import User
 from app.features.dataset.models import Author, DataSet, DSMetaData, PublicationType
 from app.features.explore.repositories import ExploreRepository
@@ -62,6 +67,56 @@ def _make_dataset(
         db.session.flush()
         db.session.add(FeatureModel(data_set_id=dataset.id, fm_meta_data_id=fm_meta_data.id))
     db.session.commit()
+    return dataset
+
+
+def _make_asignatura_dataset(
+    title,
+    dataset_doi="10.1234/asignatura-test",
+    with_subject=True,
+):
+    """Create an AsignaturaDataset for Explore repository tests."""
+
+    metadata = DSMetaData(
+        title=title,
+        description="Academic subjects dataset",
+        publication_type=PublicationType.JOURNAL_ARTICLE,
+        dataset_doi=dataset_doi,
+        tags="university,education",
+    )
+
+    dataset = AsignaturaDataset(
+        user_id=_owner().id,
+        ds_meta_data=metadata,
+        created_at=datetime(2024, 6, 1),
+    )
+
+    if with_subject:
+        stored_file = AsignaturaFile(
+            name="1234567.json",
+            checksum="a" * 64,
+            size=256,
+        )
+
+        subject = Asignatura(
+            archivo=stored_file,
+            codigo="1234567",
+            nombre="Software Engineering",
+            curso=4,
+            duracion="C1",
+            creditos=6,
+            tipo_formacion="OB",
+            departamento="Computer Science",
+            profesores=["Test Professor"],
+            url_ficha="https://example.com/subjects/1234567",
+        )
+
+        dataset.asignatura_files.append(stored_file)
+        dataset.asignaturas.append(subject)
+
+    db.session.add(dataset)
+    db.session.commit()
+
     return dataset
 
 
@@ -201,3 +256,68 @@ def test_tags_combine_with_the_query(test_app, clean_database):
         # "home" alone matches two datasets; the tag narrows them to one.
         assert _titles(repository.filter("home")) == ["Home Banking", "Smart Home"]
         assert _titles(repository.filter("home", tags=["iot"])) == ["Smart Home"]
+
+
+def test_explore_returns_both_dataset_types(test_app, clean_database):
+    with test_app.app_context():
+        _make_dataset(
+            title="UVL Search",
+            created_at=datetime(2024, 1, 1),
+        )
+
+        _make_asignatura_dataset(
+            title="University Subjects",
+        )
+
+        repository = ExploreRepository()
+
+        results = repository.filter("")
+
+        assert _titles(results) == [
+            "University Subjects",
+            "UVL Search",
+        ]
+
+        assert isinstance(results[0], AsignaturaDataset)
+
+
+def test_explore_searches_asignatura_fields(test_app, clean_database):
+    with test_app.app_context():
+        _make_asignatura_dataset(
+            title="University Subjects",
+        )
+
+        repository = ExploreRepository()
+
+        # Search by subject code.
+        assert _titles(repository.filter("1234567")) == ["University Subjects"]
+
+        # Search by subject name.
+        assert _titles(repository.filter("Engineering")) == ["University Subjects"]
+
+        # Search by department.
+        assert _titles(repository.filter("Computer Science")) == ["University Subjects"]
+
+
+def test_explore_excludes_invalid_asignatura_datasets(
+    test_app,
+    clean_database,
+):
+    with test_app.app_context():
+        _make_asignatura_dataset(
+            title="Published Subjects",
+        )
+
+        _make_asignatura_dataset(
+            title="Draft Subjects",
+            dataset_doi=None,
+        )
+
+        _make_asignatura_dataset(
+            title="Empty Subjects",
+            with_subject=False,
+        )
+
+        repository = ExploreRepository()
+
+        assert _titles(repository.filter("")) == ["Published Subjects"]

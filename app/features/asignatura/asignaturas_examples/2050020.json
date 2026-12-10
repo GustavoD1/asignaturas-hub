@@ -1,0 +1,19 @@
+{
+  "codigo": "2050020",
+  "nombre": "Ingeniería de Requisitos",
+  "curso": 3,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ADELA DEL RIO ORTEGA",
+    "AMADOR DURAN TORO",
+    "BEATRIZ BERNARDEZ JIMENEZ",
+    "CRISTINA CABANILLAS MACIAS",
+    "IRENE BEDILIA ESTRADA TORRES",
+    "OCTAVIO MARTIN DIAZ",
+    "PABLO FERNANDEZ MONTES"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050020"
+}

@@ -1,0 +1,18 @@
+{
+  "codigo": "2050017",
+  "nombre": "Matemática Discreta",
+  "curso": 2,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "AMPARO OSUNA LUCENA",
+    "EMMANUEL JEAN BRIAND",
+    "MARIA MAGDALENA FERNANDEZ LEBRON",
+    "PABLO TERRON QUINTERO",
+    "VICTOR MANUEL GOMEZ SOUSA",
+    "YOLANDA DE LA RIVA MORENO"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050017"
+}

@@ -1,0 +1,15 @@
+{
+  "codigo": "2050030",
+  "nombre": "Criptografía",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "FELIX GUDIEL RODRIGUEZ",
+    "JOSE ANDRES ARMARIO SAMPALO",
+    "VICTOR ALVAREZ SOLANO"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050030"
+}
