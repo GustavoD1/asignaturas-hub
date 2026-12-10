@@ -13,6 +13,7 @@ from splent_framework.nav.nav_registry import get_nav_items
 from sqlalchemy.engine import make_url
 
 from app.feature_loader import register_features
+from app.features.dataset.api_docs import init_api_docs
 
 load_dotenv()
 
@@ -36,6 +37,7 @@ def create_app(config_name: str = "development") -> Flask:
 
     env = "prod" if config_name == "production" else "dev"
     register_features(app, env=env)
+    init_api_docs(app)
     LoggingManager(app).setup_logging()
     ErrorHandlerManager(app).register_error_handlers()
     _setup_jinja_globals(app)
