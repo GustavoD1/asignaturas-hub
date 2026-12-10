@@ -77,119 +77,9 @@ function send_query() {
             }
 
             data.forEach((dataset) => {
-              let card = document.createElement("div");
-              card.className = "col-12";
-              card.innerHTML = `
-                            <div class="card">
-                                <div class="card-body">
-                                    <div class="d-flex align-items-center justify-content-between">
-                                        <h3>
-                                            ${
-                                              dataset.url
-                                                ? `<a href="${dataset.url}">${dataset.title}</a>`
-                                                : dataset.title
-                                            }
-                                        </h3>
-                                        <div>
-                                            <span class="badge bg-primary" style="cursor: pointer;" onclick="set_publication_type_as_query('${dataset.publication_type}')">${dataset.publication_type}</span>
-                                        </div>
-                                    </div>
-                                    <p class="text-secondary">${formatDate(dataset.created_at)}</p>
-
-                                    <div class="row mb-2">
-
-                                        <div class="col-md-4 col-12">
-                                            <span class=" text-secondary">
-                                                Description
-                                            </span>
-                                        </div>
-                                        <div class="col-md-8 col-12">
-                                            <p class="card-text">${dataset.description}</p>
-                                        </div>
-
-                                    </div>
-
-                                    <div class="row mb-2">
-
-                                        <div class="col-md-4 col-12">
-                                            <span class=" text-secondary">
-                                                Authors
-                                            </span>
-                                        </div>
-                                        <div class="col-md-8 col-12">
-                                            ${dataset.authors
-                                              .map(
-                                                (author) => `
-                                                <p class="p-0 m-0">${author.name}${author.affiliation ? ` (${author.affiliation})` : ""}${author.orcid ? ` (${author.orcid})` : ""}</p>
-                                            `,
-                                              )
-                                              .join("")}
-                                        </div>
-
-                                    </div>
-
-                                    <div class="row mb-2">
-
-                                        <div class="col-md-4 col-12">
-                                            <span class=" text-secondary">
-                                                Tags
-                                            </span>
-                                        </div>
-                                        <div class="col-md-8 col-12">
-                                            ${dataset.tags.map((tag) => `<span class="badge bg-primary me-1" style="cursor: pointer;" onclick="set_tag_as_query('${tag}')">${tag}</span>`).join("")}
-                                        </div>
-
-                                    </div>
-
-                                    <div class="row">
-
-                                        <div class="col-md-4 col-12">
-
-                                        </div>
-                                        <div class="col-md-8 col-12">
-                                            ${
-                                              dataset.url
-                                                ? `
-                                            <a href="${dataset.url}"
-                                            class="btn btn-outline-primary btn-sm"
-                                            style="border-radius: 5px;">
-                                                View dataset
-                                            </a>
-                                        `
-                                                : ""
-                                            }
-
-                                        ${
-                                          dataset.download
-                                            ? `
-                                            <a href="${dataset.download}"
-                                            class="btn btn-outline-primary btn-sm"
-                                            style="border-radius: 5px;">
-                                                Download (${dataset.total_size_in_human_format})
-                                            </a>
-                                        `
-                                            : ""
-                                        }
-
-                                        ${
-                                          !dataset.url && !dataset.download
-                                            ? `
-                                            <span class="text-secondary small">
-                                                Public details and downloads are not available yet.
-                                            </span>
-                                        `
-                                            : ""
-                                        }
-                                        </div>
-
-
-                                    </div>
-
-                                </div>
-                            </div>
-                        `;
-
-              document.getElementById("results").appendChild(card);
+              document
+                .getElementById("results")
+                .appendChild(buildDatasetCard(dataset));
             });
           })
           .catch((error) => {
@@ -201,6 +91,137 @@ function send_query() {
       }),
     );
   });
+}
+
+// Validate the protocol using the same base URL as the browser's links.
+function safeDatasetUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+
+  try {
+    const url = new URL(value, document.baseURI);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+
+    // Preserve root-relative links used by the existing UI and tests.
+    if (
+      value.startsWith("/") &&
+      !url.pathname.startsWith("//") &&
+      url.origin === window.location.origin
+    ) {
+      return url.pathname + url.search + url.hash;
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function buildDatasetCard(dataset) {
+  const card = document.createElement("div");
+  card.className = "col-12";
+
+  // Static markup only: never interpolate dataset metadata into HTML.
+  card.innerHTML = `
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <h3 class="dataset-title"></h3>
+          <div class="dataset-publication"></div>
+        </div>
+        <p class="text-secondary dataset-date"></p>
+        <div class="row mb-2">
+          <div class="col-md-4 col-12"><span class="text-secondary">Description</span></div>
+          <div class="col-md-8 col-12"><p class="card-text dataset-description"></p></div>
+        </div>
+        <div class="row mb-2">
+          <div class="col-md-4 col-12"><span class="text-secondary">Authors</span></div>
+          <div class="col-md-8 col-12 dataset-authors"></div>
+        </div>
+        <div class="row mb-2">
+          <div class="col-md-4 col-12"><span class="text-secondary">Tags</span></div>
+          <div class="col-md-8 col-12 dataset-tags"></div>
+        </div>
+        <div class="row">
+          <div class="col-md-4 col-12"></div>
+          <div class="col-md-8 col-12 dataset-actions"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const detailUrl = safeDatasetUrl(dataset.url);
+  const downloadUrl = safeDatasetUrl(dataset.download);
+  const title = card.querySelector(".dataset-title");
+
+  if (detailUrl) {
+    const link = document.createElement("a");
+    link.href = detailUrl;
+    link.textContent = dataset.title ?? "";
+    title.appendChild(link);
+  } else {
+    title.textContent = dataset.title ?? "";
+  }
+
+  const publicationType = dataset.publication_type ?? "";
+  const publicationBadge = document.createElement("span");
+  publicationBadge.className = "badge bg-primary";
+  publicationBadge.style.cursor = "pointer";
+  publicationBadge.textContent = publicationType;
+  publicationBadge.addEventListener("click", () => {
+    set_publication_type_as_query(publicationType);
+  });
+  card.querySelector(".dataset-publication").appendChild(publicationBadge);
+
+  card.querySelector(".dataset-date").textContent = formatDate(
+    dataset.created_at,
+  );
+  card.querySelector(".dataset-description").textContent =
+    dataset.description ?? "";
+
+  const authorsContainer = card.querySelector(".dataset-authors");
+  (dataset.authors ?? []).forEach((author) => {
+    const paragraph = document.createElement("p");
+    paragraph.className = "p-0 m-0";
+    let authorText = author.name ?? "";
+    if (author.affiliation) authorText += ` (${author.affiliation})`;
+    if (author.orcid) authorText += ` (${author.orcid})`;
+    paragraph.textContent = authorText;
+    authorsContainer.appendChild(paragraph);
+  });
+
+  const tagsContainer = card.querySelector(".dataset-tags");
+  (dataset.tags ?? []).forEach((tag) => {
+    const badge = document.createElement("span");
+    badge.className = "badge bg-primary me-1";
+    badge.style.cursor = "pointer";
+    badge.textContent = tag;
+    badge.addEventListener("click", () => set_tag_as_query(tag));
+    tagsContainer.appendChild(badge);
+  });
+
+  const actionsContainer = card.querySelector(".dataset-actions");
+  function appendAction(url, text) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.className = "btn btn-outline-primary btn-sm me-1";
+    link.style.borderRadius = "5px";
+    link.textContent = text;
+    actionsContainer.appendChild(link);
+  }
+
+  if (detailUrl) appendAction(detailUrl, "View dataset");
+  if (downloadUrl) {
+    appendAction(
+      downloadUrl,
+      `Download (${dataset.total_size_in_human_format ?? ""})`,
+    );
+  }
+  if (!detailUrl && !downloadUrl) {
+    const message = document.createElement("span");
+    message.className = "text-secondary small";
+    message.textContent = "Public details and downloads are not available yet.";
+    actionsContainer.appendChild(message);
+  }
+  return card;
 }
 
 function formatDate(dateString) {

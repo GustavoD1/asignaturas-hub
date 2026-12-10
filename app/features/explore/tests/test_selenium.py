@@ -232,3 +232,100 @@ def test_a_result_card_links_to_the_dataset_and_to_its_download():
         assert "Download" in download_link.text
     finally:
         close_driver(driver)
+
+
+def test_dataset_card_renders_metadata_as_text():
+    driver = initialize_driver()
+    try:
+        open_explore(driver, get_host_for_selenium_testing())
+        result = driver.execute_script("""
+            const marker = '<b>Untrusted metadata</b>';
+            const card = buildDatasetCard({
+                title: marker,
+                description: marker,
+                publication_type: marker,
+                created_at: "2026-12-10T10:00:00",
+                authors: [{name: marker, affiliation: marker, orcid: marker}],
+                tags: [marker],
+                url: "/doi/10.1234/example/",
+                download: "/dataset/download/1",
+                total_size_in_human_format: marker
+            });
+            return {
+                title: card.querySelector(".dataset-title").textContent,
+                description: card.querySelector(".dataset-description").textContent,
+                publication: card.querySelector(".dataset-publication").textContent,
+                authors: card.querySelector(".dataset-authors").textContent,
+                tags: card.querySelector(".dataset-tags").textContent,
+                actions: card.querySelector(".dataset-actions").textContent,
+                injectedElements: card.querySelectorAll("b").length,
+                inlineHandlers: card.querySelectorAll("[onclick]").length
+            };
+            """)
+        marker = "<b>Untrusted metadata</b>"
+        assert result["title"] == marker
+        assert result["description"] == marker
+        assert result["publication"] == marker
+        assert result["authors"] == f"{marker} ({marker}) ({marker})"
+        assert result["tags"] == marker
+        assert marker in result["actions"]
+        assert result["injectedElements"] == 0
+        assert result["inlineHandlers"] == 0
+    finally:
+        close_driver(driver)
+
+
+def test_dataset_card_rejects_unsafe_urls():
+    driver = initialize_driver()
+    try:
+        open_explore(driver, get_host_for_selenium_testing())
+        result = driver.execute_script("""
+            const card = buildDatasetCard({
+                title: "Test dataset",
+                description: "",
+                publication_type: "None",
+                created_at: "2026-12-10T10:00:00",
+                authors: [],
+                tags: [],
+                url: "javascript:void(0)",
+                download: "data:text/html,test"
+            });
+            return {
+                links: card.querySelectorAll("a").length,
+                title: card.querySelector(".dataset-title").textContent,
+                actions: card.querySelector(".dataset-actions").textContent,
+                validRelativeUrl: safeDatasetUrl("/dataset/download/1"),
+                validHttpsUrl: safeDatasetUrl("https://example.com/dataset"),
+                invalidUrl: safeDatasetUrl("http://[")
+            };
+            """)
+        assert result["links"] == 0
+        assert result["title"] == "Test dataset"
+        assert "not available" in result["actions"]
+        assert result["validRelativeUrl"] == "/dataset/download/1"
+        assert result["validHttpsUrl"] == "https://example.com/dataset"
+        assert result["invalidUrl"] is None
+    finally:
+        close_driver(driver)
+
+
+def test_dataset_card_tag_click_preserves_literal_query():
+    driver = initialize_driver()
+    try:
+        open_explore(driver, get_host_for_selenium_testing())
+        result = driver.execute_script("""
+            const tag = "O'Reilly <b>tag</b>";
+            const card = buildDatasetCard({
+                title: "Test dataset",
+                description: "",
+                publication_type: "None",
+                created_at: "2026-12-10T10:00:00",
+                authors: [],
+                tags: [tag]
+            });
+            card.querySelector(".dataset-tags .badge").click();
+            return document.getElementById("query").value;
+            """)
+        assert result == "O'Reilly <b>tag</b>"
+    finally:
+        close_driver(driver)
