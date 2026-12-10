@@ -1,5 +1,7 @@
 from splent_framework.services.BaseService import BaseService
 
+from app import db
+from app.features.auth.services import UserSessionService
 from app.features.dataset.repositories import DataSetRepository
 from app.features.profile.repositories import UserProfileRepository
 
@@ -28,6 +30,40 @@ class UserProfileService(BaseService):
             "pagination": pagination,
             "total_datasets": self._datasets.count_for_user(user_id),
         }
+
+    def change_password(
+        self,
+        user,
+        current_password: str,
+        new_password: str,
+        user_session_service: UserSessionService | None = None,
+        db_session=None,
+    ) -> tuple[bool, str | None]:
+        if not user.check_password(current_password):
+            return False, "Current password is incorrect."
+
+        current_token = getattr(user, "session_token", None)
+        user_id = user.id
+
+        if db_session is not None:
+            target_user = user
+            target_user.set_password(new_password)
+            db_session.commit()
+        else:
+            target_user = db.session.get(type(user), user_id) or db.session.merge(user)
+            target_user.set_password(new_password)
+            if target_user is not user:
+                user.password = target_user.password
+            db.session.commit()
+
+        session_service = user_session_service if user_session_service is not None else UserSessionService()
+        if current_token:
+            session_service.revoke_other_sessions(
+                user_id=user_id,
+                current_session_token=current_token,
+            )
+
+        return True, None
 
 
 def build_session_view_items(sessions, current_session_token: str | None) -> list[dict]:
