@@ -1,16 +1,22 @@
 import math
 import os
-from datetime import timedelta
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from flask import current_app, request
 from flask_login import current_user, login_user
 from splent_framework.configuration.configuration import uploads_folder_name
 from splent_framework.services.BaseService import BaseService
 
-from app.features.auth.models import AuthRateLimit, User, utc_now_naive
+from app import db
+from app.features.auth.models import AuthRateLimit, User, UserSession, utc_now_naive
 from app.features.auth.repositories import AuthRateLimitRepository, UserRepository
 from app.features.profile.models import UserProfile
 from app.features.profile.repositories import UserProfileRepository
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class AuthenticationService(BaseService):
@@ -209,3 +215,133 @@ class AuthRateLimitService:
             self.repository.delete_record(action, "email", norm_email)
         if ip_address:
             self.repository.delete_record(action, "ip", ip_address)
+
+
+def parse_user_agent(ua_string: str | None) -> str:
+    if not ua_string or not ua_string.strip():
+        return "Unknown browser on Unknown OS"
+
+    ua = ua_string.lower()
+
+    if "iphone" in ua:
+        os_name = "iPhone"
+    elif "ipad" in ua:
+        os_name = "iPad"
+    elif "android" in ua:
+        os_name = "Android"
+    elif "windows" in ua:
+        os_name = "Windows"
+    elif "mac os x" in ua or "macintosh" in ua:
+        os_name = "macOS"
+    elif "linux" in ua:
+        os_name = "Linux"
+    else:
+        os_name = "Unknown OS"
+
+    if "edg/" in ua:
+        browser = "Edge"
+    elif "opr/" in ua or "opera" in ua:
+        browser = "Opera"
+    elif "firefox/" in ua:
+        browser = "Firefox"
+    elif "chrome/" in ua or "crios/" in ua:
+        browser = "Chrome"
+    elif "safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = "Unknown browser"
+
+    return f"{browser} on {os_name}"
+
+
+def extract_client_ip(req) -> str:
+    headers = getattr(req, "headers", {}) or {}
+    forwarded_for = headers.get("X-Forwarded-For")
+    if forwarded_for:
+        first_ip = forwarded_for.split(",")[0].strip()
+        if first_ip:
+            return first_ip
+
+    real_ip = headers.get("X-Real-IP")
+    if real_ip and real_ip.strip():
+        return real_ip.strip()
+
+    return getattr(req, "remote_addr", None) or "0.0.0.0"
+
+
+class UserSessionService:
+    def create_session(
+        self,
+        user_id: int,
+        user_agent: str | None,
+        ip_address: str,
+    ) -> UserSession:
+        now = _utcnow()
+        user_session = UserSession(
+            user_id=user_id,
+            session_token=secrets.token_urlsafe(32),
+            device_info=parse_user_agent(user_agent),
+            ip_address=ip_address or "0.0.0.0",
+            created_at=now,
+            last_active_at=now,
+        )
+        db.session.add(user_session)
+        db.session.commit()
+        return user_session
+
+    def get_user_sessions(self, user_id: int) -> list[UserSession]:
+        return UserSession.query.filter_by(user_id=user_id).order_by(UserSession.last_active_at.desc()).all()
+
+    def get_by_user_and_token(self, user_id: int, session_token: str) -> UserSession | None:
+        return UserSession.query.filter_by(
+            user_id=user_id,
+            session_token=session_token,
+        ).first()
+
+    def revoke_session(self, session_id: int, user_id: int) -> bool:
+        user_session = UserSession.query.filter_by(
+            id=session_id,
+            user_id=user_id,
+        ).first()
+        if not user_session:
+            return False
+
+        db.session.delete(user_session)
+        db.session.commit()
+        return True
+
+    def revoke_by_token(self, session_token: str | None) -> bool:
+        if not session_token:
+            return False
+
+        user_session = UserSession.query.filter_by(session_token=session_token).first()
+        if not user_session:
+            return False
+
+        db.session.delete(user_session)
+        db.session.commit()
+        return True
+
+    def revoke_other_sessions(self, user_id: int, current_session_token: str) -> int:
+        deleted_count = UserSession.query.filter(
+            UserSession.user_id == user_id,
+            UserSession.session_token != current_session_token,
+        ).delete(synchronize_session=False)
+        db.session.commit()
+        return deleted_count
+
+    def touch_session(self, session_token: str | None, min_interval_seconds: int = 300) -> bool:
+        if not session_token:
+            return False
+
+        user_session = UserSession.query.filter_by(session_token=session_token).first()
+        if not user_session:
+            return False
+
+        now = _utcnow()
+        if (now - user_session.last_active_at) < timedelta(seconds=min_interval_seconds):
+            return False
+
+        user_session.last_active_at = now
+        db.session.commit()
+        return True

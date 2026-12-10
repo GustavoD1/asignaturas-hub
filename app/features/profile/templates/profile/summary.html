@@ -46,6 +46,12 @@
                     <i class="fa fa-database"></i>
                     <strong>Uploaded datasets:</strong> {{ total_datasets }} datasets
                 </p>
+
+                <hr>
+
+                <a href="{{ url_for('profile.list_sessions') }}" class="btn btn-outline-primary">
+                    <i class="fa fa-desktop"></i> Active Sessions
+                </a>
             </div>
         </div>
 
