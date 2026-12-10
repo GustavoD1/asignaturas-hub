@@ -20,6 +20,7 @@ from app.features.asignatura.validators import (
 )
 from app.features.dataset.models import Author, DSMetaData
 from app.features.dataset.storage import dataset_upload_dir
+from app.features.explore.search_sync import commit_dataset_change
 from app.features.zenodo.services import ZenodoService
 
 logger = logging.getLogger(__name__)
@@ -145,7 +146,10 @@ class AsignaturaService(BaseService):
                 dataset.asignatura_files.remove(stored_file)
 
             self._append_files(dataset, folder, archivos_validados, written_paths)
-            db.session.commit()
+            if dataset.ds_meta_data.dataset_doi:
+                commit_dataset_change(dataset.id)
+            else:
+                db.session.commit()
         except Exception:
             db.session.rollback()
             self._remove_files(written_paths)
@@ -273,7 +277,7 @@ class AsignaturaService(BaseService):
                 raise RuntimeError("Zenodo did not return a DOI after publication")
 
             metadata.dataset_doi = doi
-            db.session.commit()
+            commit_dataset_change(dataset.id)
             return doi
         except Exception:
             db.session.rollback()
