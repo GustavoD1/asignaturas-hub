@@ -5,6 +5,8 @@ services:
     image: <your_dockerhub_name>/uvlhub:latest
     env_file:
       - ../.env
+    environment:
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
     # Not published to the host: nginx is the only thing that talks to the app,
     # and it does so over the compose network. Publishing 5000 would let anyone
     # reach the application bypassing the proxy -- and, in the SSL stack, would
@@ -43,6 +45,11 @@ services:
     volumes:
       - db_data:/var/lib/mysql
 
+  elasticsearch:
+    extends:
+      file: docker-compose.prod.yml
+      service: elasticsearch
+
   nginx:
     container_name: nginx_web_server_container
     image: nginx:1.31.9
@@ -57,3 +64,4 @@ services:
 
 volumes:
   db_data:
+  elasticsearch_data:

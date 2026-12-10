@@ -31,6 +31,7 @@ def create_app(config_name: str = "development") -> Flask:
     app = Flask(__name__)
 
     ConfigManager(app).load_config(config_name=config_name)
+    app.config["ELASTICSEARCH_URL"] = os.getenv("ELASTICSEARCH_URL") or None
     _apply_database_port(app)
     db.init_app(app)
     migrate.init_app(app, db)

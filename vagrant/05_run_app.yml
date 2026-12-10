@@ -7,6 +7,7 @@
       FLASK_APP_NAME: "{{ flask_app_name }}"
       FLASK_ENV: "{{ flask_env }}"
       DOMAIN: "{{ domain }}"
+      ELASTICSEARCH_URL: "{{ elasticsearch_url }}"
       MARIADB_HOSTNAME: "{{ mariadb_hostname }}"
       MARIADB_PORT: "{{ mariadb_port }}"
       MARIADB_DATABASE: "{{ mariadb_database }}"

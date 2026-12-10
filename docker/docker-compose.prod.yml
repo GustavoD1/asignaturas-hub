@@ -5,6 +5,8 @@ services:
     image: <your_dockerhub_name>/uvlhub:latest
     env_file:
       - ../.env
+    environment:
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
     # Not published to the host: nginx is the only thing that talks to the app,
     # and it does so over the compose network. Publishing 5000 would let anyone
     # reach the application bypassing the proxy -- and, in the SSL stack, would
@@ -38,6 +40,29 @@ services:
     volumes:
       - db_data:/var/lib/mysql
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.8
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ELASTICSEARCH_PASSWORD:?Set a unique ELASTICSEARCH_PASSWORD for this deployment}
+    mem_limit: 1g
+    restart: unless-stopped
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl --fail --silent --user "elastic:$$ELASTIC_PASSWORD"
+          'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s'
+      interval: 10s
+      timeout: 7s
+      start_period: 60s
+      retries: 6
+
   nginx:
     container_name: nginx_web_server_container
     image: nginx:1.31.9
@@ -60,3 +85,4 @@ services:
 
 volumes:
   db_data:
+  elasticsearch_data:
