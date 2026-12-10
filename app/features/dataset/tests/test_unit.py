@@ -7,12 +7,13 @@ instead of persisted rows.
 
 import hashlib
 from types import SimpleNamespace
+from unittest.mock import Mock, call
 
 import pytest
 
 from app.features.dataset.forms import DataSetForm
 from app.features.dataset.models import DataSet, PublicationType
-from app.features.dataset.services import SizeService, calculate_checksum_and_size
+from app.features.dataset.services import DataSetService, SizeService, calculate_checksum_and_size
 
 pytestmark = pytest.mark.unit
 
@@ -90,3 +91,32 @@ def test_files_and_sizes_are_aggregated_across_feature_models():
 def test_publication_type_none_is_the_documented_default_value():
     assert PublicationType.NONE.value == "none"
     assert PublicationType("article") is PublicationType.JOURNAL_ARTICLE
+
+def test_upload_dataset_publishes_when_deposition_response_contains_only_an_id(monkeypatch, tmp_path):
+    feature_model = SimpleNamespace()
+    dataset = SimpleNamespace(ds_meta_data_id=7, feature_models=[feature_model])
+    form = SimpleNamespace()
+    user = SimpleNamespace(temp_folder=lambda: str(tmp_path / "uploads"))
+
+    service = Mock(spec=DataSetService)
+    service.create_from_form.return_value = dataset
+
+    zenodo = Mock()
+    zenodo.create_new_deposition.return_value = {"id": 42}
+    doi = "10.0000/fakenodo.42"
+    zenodo.get_doi.return_value = doi
+    monkeypatch.setattr("app.features.zenodo.services.ZenodoService", lambda: zenodo)
+
+    result = DataSetService.upload_dataset(service, form, user)
+
+    assert result["status"] == "ok"
+    assert zenodo.mock_calls == [
+        call.create_new_deposition(dataset),
+        call.upload_file(dataset, 42, feature_model),
+        call.publish_deposition(42),
+        call.get_doi(42),
+    ]
+    assert service.update_dsmetadata.call_args_list == [
+        call(7, deposition_id=42),
+        call(7, dataset_doi=doi),
+    ]

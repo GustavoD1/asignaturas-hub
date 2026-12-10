@@ -38,7 +38,9 @@ class ZenodoService(BaseService):
         self.ZENODO_ACCESS_TOKEN = self.get_zenodo_access_token()
         self.ZENODO_API_URL = self.get_zenodo_url()
         self.headers = {"Content-Type": "application/json"}
-        self.params = {"access_token": self.ZENODO_ACCESS_TOKEN}
+        self.params = {}
+        if self.ZENODO_ACCESS_TOKEN:
+            self.params["access_token"] = self.ZENODO_ACCESS_TOKEN
 
     def test_connection(self) -> bool:
         """

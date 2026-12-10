@@ -205,8 +205,8 @@ class UVLDatasetService(BaseService):
         except Exception as exc:
             logger.exception("Exception while creating deposition in Zenodo: %s", exc)
 
-        if zenodo_data.get("conceptrecid"):
-            deposition_id = zenodo_data.get("id")
+        deposition_id = zenodo_data.get("id")
+        if deposition_id is not None:
             self.update_dsmetadata(dataset.ds_meta_data_id, deposition_id=deposition_id)
             try:
                 for feature_model in dataset.feature_models:
