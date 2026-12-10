@@ -27,9 +27,7 @@
                     </p>
                 </div>
 
-                <div id="results_not_found" style="text-align: center;">
-
-                </div>
+                <p id="results_error" class="text-danger" role="status" hidden></p>
 
 
             </div>
@@ -48,7 +46,7 @@
                         <div class="col-12">
                             <div class="mb-3">
                                 <label class="form-label" for="query">
-                                    Search for datasets by title, description, authors, tags, UVL files...
+                                    Search dataset titles, descriptions, authors, tags, and file contents
                                 </label>
                                 <input class="form-control" id="query" name="query" required="" type="text"
                                        value="" autofocus>
@@ -93,10 +91,13 @@
                         <div class="col-6">
 
                             <div>
-                                Sort results by creation date
+                                Sort results
                                 <label class="form-check">
-                                    <input class="form-check-input" type="radio" value="newest" name="sorting"
-                                           checked="">
+                                    <input class="form-check-input" type="radio" value="relevance" name="sorting" checked>
+                                    <span class="form-check-label">Relevance</span>
+                                </label>
+                                <label class="form-check">
+                                    <input class="form-check-input" type="radio" value="newest" name="sorting">
                                     <span class="form-check-label">
                                       Newest first
                                     </span>
@@ -119,8 +120,34 @@
 
                             <div class="mt-3">
 
-                                <div id="authors">
-
+                                <div class="row g-2 mb-3">
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="tag-filter">Tag</label>
+                                        <input class="form-control" id="tag-filter" list="tag-counts">
+                                        <datalist id="tag-counts"></datalist>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="author-filter">Author</label>
+                                        <input class="form-control" id="author-filter" list="author-counts">
+                                        <datalist id="author-counts"></datalist>
+                                    </div>
+                                    <fieldset class="col-12">
+                                        <legend class="fs-6">Date added</legend>
+                                        <div class="row g-2">
+                                            <div class="col-sm-6">
+                                                <label class="form-label" for="date-from">From</label>
+                                                <input class="form-control" id="date-from" type="date">
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <label class="form-label" for="date-to">Through</label>
+                                                <input class="form-control" id="date-to" type="date">
+                                            </div>
+                                        </div>
+                                        <div id="date-facet" class="mt-2" hidden>
+                                            <label class="form-label" for="date-counts">Dates with matches</label>
+                                            <select class="form-select" id="date-counts"></select>
+                                        </div>
+                                    </fieldset>
                                 </div>
 
                                 <button id="clear-filters" class="btn btn-outline-primary">
