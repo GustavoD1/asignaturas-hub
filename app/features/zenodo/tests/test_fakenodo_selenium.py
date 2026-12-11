@@ -1,22 +1,21 @@
 import os
+import shutil
+from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
-from pathlib import Path
-import shutil
 
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-
 from app import app, db
 from app.features.auth.models import User
 from app.features.dataset.models import DSDownloadRecord, DSMetaData, DSViewRecord, UVLDataset
-from app.features.hubfile.models import HubfileDownloadRecord, HubfileViewRecord
 from app.features.dataset.storage import dataset_upload_dir
 from app.features.explore.search_index import create_search_client
 from app.features.explore.search_sync import DATASET_INDEX, commit_dataset_change
+from app.features.hubfile.models import HubfileDownloadRecord, HubfileViewRecord
 from tests.selenium_support import close_driver, get_host_for_selenium_testing, initialize_driver
 
 pytestmark = pytest.mark.e2e
@@ -75,9 +74,7 @@ def fakenodo_dataset_title():
     yield title
 
     with app.app_context():
-        user = db.session.execute(
-            db.select(User).where(User.email == "user1@example.com")
-        ).scalar_one()
+        user = db.session.execute(db.select(User).where(User.email == "user1@example.com")).scalar_one()
         filename = f"{title.replace(' ', '-')}.uvl"
         (Path(user.temp_folder()) / filename).unlink(missing_ok=True)
 
@@ -113,9 +110,9 @@ def fakenodo_dataset_title():
         client = create_search_client()
         if client is not None:
             with client:
-                assert not client.exists(index=DATASET_INDEX, id=str(dataset_id)), (
-                    f"Dataset {dataset_id} is still present in Elasticsearch after teardown."
-                )
+                assert not client.exists(
+                    index=DATASET_INDEX, id=str(dataset_id)
+                ), f"Dataset {dataset_id} is still present in Elasticsearch after teardown."
 
 
 def test_tokenless_upload_opens_the_published_fakenodo_record(fakenodo_dataset_title):
