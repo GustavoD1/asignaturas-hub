@@ -404,3 +404,82 @@ def test_owner_can_download_published_dataset(test_client, editable_dataset):
         "primera.json": "2050006",
         "segunda.json": "2050007",
     }
+
+def test_owner_can_unlink_a_legacy_draft_and_edit_it_again(test_client, editable_dataset):
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        db.session.commit()
+
+    edit_url = f"/asignatura/edit/{editable_dataset}"
+    recover_url = f"/asignatura/recover/{editable_dataset}"
+
+    page = test_client.get(edit_url)
+    assert recover_url in page.get_data(as_text=True)
+    assert test_client.post(recover_url).status_code == 303
+    assert test_client.post(edit_url, data=_dataset_form("Plan recuperado")).status_code == 303
+
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id is None
+        assert dataset.ds_meta_data.dataset_doi is None
+        assert dataset.ds_meta_data.title == "Plan recuperado"
+
+
+@pytest.mark.parametrize(
+    "doi, api_url",
+    [
+        ("10.1234/legacy-record", None),
+        (None, "https://sandbox.zenodo.org/api/deposit/depositions"),
+    ],
+)
+def test_recovery_rejects_published_or_known_origin_datasets(
+    test_client, editable_dataset, doi, api_url
+):
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        dataset.ds_meta_data.dataset_doi = doi
+        dataset.ds_meta_data.zenodo_api_url = api_url
+        db.session.commit()
+
+    response = test_client.post(f"/asignatura/recover/{editable_dataset}")
+
+    assert response.status_code == 409
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id == 42
+
+
+def test_other_user_cannot_recover_a_legacy_draft(test_client, editable_dataset):
+    app = test_client.application
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        db.session.commit()
+
+    other_client = app.test_client()
+    with app.app_context():
+        signup = other_client.post(
+            "/signup/",
+            data={
+                "email": "recovery-other@example.com",
+                "password": "otherpass",
+                "name": "Otra",
+                "surname": "Persona",
+            },
+            follow_redirects=False,
+        )
+        assert signup.status_code in (302, 303)
+
+    with app.app_context():
+        response = other_client.post(
+            f"/asignatura/recover/{editable_dataset}",
+            follow_redirects=False,
+        )
+        assert response.status_code == 404
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id == 42

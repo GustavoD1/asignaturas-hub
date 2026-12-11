@@ -1,4 +1,5 @@
 from uuid import uuid4
+from app import db
 
 from flask import abort, current_app, flash, make_response, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
@@ -220,3 +221,26 @@ def publish_dataset(dataset_id):
         abort(400)
 
     return _publish_saved_dataset(dataset)
+
+@asignatura_bp.route("/asignatura/recover/<int:dataset_id>", methods=["POST"])
+@login_required
+def recover_legacy_draft(dataset_id):
+    dataset = asignatura_service.get_or_404(dataset_id)
+    if dataset.user_id != current_user.id:
+        abort(404)
+
+    if not FlaskForm().validate_on_submit():
+        abort(400)
+
+    metadata = dataset.ds_meta_data
+    if metadata.dataset_doi or metadata.deposition_id is None or metadata.zenodo_api_url:
+        abort(409, description="Solo se pueden recuperar borradores con un depósito de origen desconocido.")
+
+    metadata.deposition_id = None
+    db.session.commit()
+
+    flash(
+        "Se ha desvinculado el depósito anterior. Puedes editar el borrador o iniciar una publicación nueva.",
+        "asignatura-upload-success",
+    )
+    return redirect(url_for("asignatura.edit_dataset", dataset_id=dataset_id), code=303)
