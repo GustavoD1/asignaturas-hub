@@ -483,3 +483,63 @@ def test_other_user_cannot_recover_a_legacy_draft(test_client, editable_dataset)
     with app.app_context():
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
         assert dataset.ds_meta_data.deposition_id == 42
+
+@pytest.mark.parametrize("doi", [None, "10.5281/zenodo.42"])
+def test_restore_origin_updates_a_verified_legacy_dataset(
+    test_client, editable_dataset, monkeypatch, doi
+):
+    from rosemary.commands.zenodo_restore_origin import zenodo_restore_origin
+
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        dataset.ds_meta_data.dataset_doi = doi
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(
+        zenodo_restore_origin,
+        [str(editable_dataset), "42", "sandbox", "--verified"],
+    )
+    assert result.exit_code == 0, result.output
+
+    monkeypatch.setenv("ZENODO_API_URL", "http://fakenodo:5000/api/deposit/depositions")
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.zenodo_api_url == "https://sandbox.zenodo.org/api/deposit/depositions"
+        expected_link = "https://sandbox.zenodo.org/records/42" if doi else None
+        assert dataset.get_zenodo_url() == expected_link
+
+    if doi is None:
+        page = test_client.get(f"/asignatura/edit/{editable_dataset}").get_data(as_text=True)
+        assert "Reintentar publicación" in page
+        assert f"/asignatura/recover/{editable_dataset}" not in page
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["42", "sandbox"],
+        ["99", "sandbox", "--verified"],
+    ],
+)
+def test_restore_origin_requires_verification_and_matching_deposition_id(
+    test_client, editable_dataset, arguments
+):
+    from rosemary.commands.zenodo_restore_origin import zenodo_restore_origin
+
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(
+        zenodo_restore_origin,
+        [str(editable_dataset), *arguments],
+    )
+    assert result.exit_code != 0
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.zenodo_api_url is None
