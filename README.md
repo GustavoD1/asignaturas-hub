@@ -1,14 +1,14 @@
-<div style="text-align: center;">
-  <img src="https://www.uvlhub.io/static/img/logos/logo-light.svg" alt="Logo">
-</div>
+<img src="app/static/img/icons/asignaturas-hub.png" alt="Asignaturas Hub logo" width="72">
 
-# uvlhub.io
+# Asignaturas Hub
 
-Repository of feature models in UVL format integrated with Zenodo and flamapy following Open Science principles - Developed by DiversoLab
+Asignaturas Hub is a University of Seville project for discovering, publishing, and downloading university subject datasets in JSON and feature models in UVL. It integrates with Zenodo for publishing and FlamaPy for UVL analysis.
 
-## Official documentation
+Project links · [GitHub repository](https://github.com/GustavoD1/asignaturas-hub) · [Production](https://asignaturas-hub.leonmartin.cc) · [Staging](https://asignaturas-hub-staging.leonmartin.cc)
 
-You can consult the official documentation of the project at [docs.uvlhub.io](https://docs.uvlhub.io/)
+## Upstream attribution
+
+Asignaturas Hub is built on UVLHub, developed by DiversoLab. See the [upstream repository](https://github.com/diverso-lab/uvlhub), [UVLHub documentation](https://docs.uvlhub.io/), and [UVLHub publication](https://doi.org/10.1016/j.jss.2024.112150).
 
 ## Restore existing Zenodo links after upgrading
 

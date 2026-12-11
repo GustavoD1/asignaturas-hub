@@ -1,13 +1,11 @@
 {% extends "base_template.html" %}
 
-{% block title %}Main page{% endblock %}
-
 {% block content %}
 
-    <h1 class="h2 mb-3">
+    <h1 class="h2 mb-1">{{ FLASK_APP_NAME }}</h1>
+    <p class="text-secondary mb-4">Explore university subject datasets and UVL feature models.</p>
 
-        <b>Latest</b> datasets
-    </h1>
+    <h2 class="h3 mb-3">Latest datasets</h2>
 
     <div class="row">
 
@@ -94,7 +92,9 @@
                                     View dataset
                                 </a>
 
-                                <a href="/dataset/download/{{ dataset.id }}" class="btn btn-outline-primary btn-sm"
+                                {% set download_endpoint = 'asignatura.download_dataset' if dataset.dataset_type == 'asignatura' else 'dataset.download_dataset' %}
+                                <a href="{{ url_for(download_endpoint, dataset_id=dataset.id) }}"
+                                   class="btn btn-outline-primary btn-sm"
                                    style="border-radius: 5px;">
                                     <i data-feather="download" class="center-button-icon"></i>
                                     Download ({{ dataset.get_file_total_size_for_human() }})
@@ -167,7 +167,7 @@
                     
 
                     
-                            <h2> <b>Related publication</b> </h2>
+                            <h2> <b>Upstream UVLHub publication</b> </h2>
                             
                             David Romero-Organvidez, José A. Galindo, Chico Sundermann, Jose-Miguel Horcas, David Benavides. 
                             <i>UVLHub: A feature model data repository using UVL and open science principles</i>,
@@ -209,7 +209,7 @@
 
                             <div class="card-body card-body-slim">
 
-                                What are you waiting for to upload your fantastic feature models in UVL format?
+                                Create an account to upload university subject datasets or UVL feature models.
 
                                 <div class="row mt-2">
 
@@ -245,13 +245,13 @@
                     <div class="card card-dark">
 
                         <h2 class="card-title card-title-light">
-                            What is <b>uvlhub.io</b>?
+                            What is {{ FLASK_APP_NAME }}?
                         </h2>
 
                         <div class="card-body card-body-slim">
 
-                            <strong>uvlhub.io</strong> is a repository of feature models in UVL format integrated with
-                            Zenodo and FlamaPy developed by DiversoLab
+                            Publish and download university subject datasets in JSON and feature models in UVL.
+                            The hub integrates with Zenodo for publishing and FlamaPy for UVL analysis.
 
                         </div>
 
@@ -261,13 +261,12 @@
 
                         <div class="card-body card-body-slim">
 
-                            Sure! You can make a fork of our official repository on GitHub,
-                            create fantastic features and then make a pull request to us.
+                            Report problems or propose changes in the project's GitHub issues.
 
                             <br><br>
 
-                            <a href="https://github.com/diverso-lab/uvlhub" target="_blank" class="btn btn-primary">
-                                Go to GitHub</a>
+                            <a href="{{ PROJECT_REPOSITORY_URL }}/issues" class="btn btn-primary">
+                                View GitHub issues</a>
 
                         </div>
 

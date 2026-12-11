@@ -84,13 +84,19 @@ def _setup_jinja_globals(app: Flask) -> None:
     nav registry is written for a theme to consume, and this application is
     its own theme.
     """
+    app_name = (os.getenv("FLASK_APP_NAME") or "").strip()
+    if app_name.casefold() in {"", "uvlhub", "uvlhub.io", "uvlhub.io(dev)"}:
+        app_name = "Asignaturas Hub"
+
     JinjaManager(
         app,
         context={
-            "FLASK_APP_NAME": os.getenv("FLASK_APP_NAME"),
+            "FLASK_APP_NAME": app_name,
             "FLASK_ENV": os.getenv("FLASK_ENV"),
             "DOMAIN": os.getenv("DOMAIN", "localhost"),
             "APP_VERSION": get_app_version(),
+            "BRAND_ICON": "img/icons/asignaturas-hub.png",
+            "PROJECT_REPOSITORY_URL": "https://github.com/GustavoD1/asignaturas-hub",
         },
     )
     app.jinja_env.globals["get_nav_items"] = get_nav_items

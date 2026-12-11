@@ -1,7 +1,7 @@
 [project]
 name = "uvlhub"
 version = "1.0.0"
-description = "UVLHub — Flask product built on splent_framework."
+description = "Asignaturas Hub — repository for university subject datasets and UVL feature models."
 readme = "README.md"
 requires-python = ">=3.13"
 
