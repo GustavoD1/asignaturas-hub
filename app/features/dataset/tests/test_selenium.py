@@ -24,7 +24,11 @@ PASSWORD = "1234"
 
 # Seeded development data: each user owns two synchronized datasets.
 DATASETS_BY_OWNER = {
-    "user1@example.com": {"Sample dataset 1", "Sample dataset 3"},
+    "user1@example.com": {
+        "Sample dataset 1",
+        "Sample dataset 3",
+        "DEMO (DOI ficticio): Asignaturas de Ingeniería del Software - US",
+    },
     "user2@example.com": {"Sample dataset 2", "Sample dataset 4"},
 }
 ALL_SEEDED_TITLES = set().union(*DATASETS_BY_OWNER.values())

@@ -13,6 +13,7 @@ import pytest
 from app import db
 from app.features.asignatura.models import AsignaturaDataset
 from app.features.dataset.models import DSDownloadRecord, DSMetaData
+from app.features.zenodo.services import ZenodoService
 
 pytestmark = pytest.mark.integration
 
@@ -244,11 +245,13 @@ def test_other_user_cannot_edit_dataset(test_client, editable_dataset):
 
 
 def test_publish_resumes_existing_deposition(test_client, editable_dataset, monkeypatch):
-    from app.features.zenodo.services import ZenodoService
+    api_url = "http://fakenodo:5000/api/deposit/depositions"
+    monkeypatch.setenv("ZENODO_API_URL", api_url)
 
     created = []
     uploaded = []
     published = []
+    lookups = []
     doi = "10.0000/asignaturas.42"
 
     def create_deposition(self, dataset, *, source_keyword):
@@ -273,7 +276,7 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
         return {"doi": doi}
 
     def get_deposition(self, deposition_id):
-        assert deposition_id == 42
+        lookups.append((self.ZENODO_API_URL, deposition_id))
         return {"files": [{"filename": name} for name in uploaded]}
 
     monkeypatch.setattr(ZenodoService, "create_new_deposition", create_deposition)
@@ -282,13 +285,29 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
     monkeypatch.setattr(ZenodoService, "get_deposition", get_deposition)
 
     url = f"/asignatura/publish/{editable_dataset}"
+
+    # El primer intento crea el depósito, pero falla al publicarlo.
     assert test_client.post(url).status_code == 303
 
     with test_client.application.app_context():
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
         assert dataset.ds_meta_data.deposition_id == 42
+        assert dataset.ds_meta_data.zenodo_api_url == api_url
         assert dataset.ds_meta_data.dataset_doi is None
 
+    # Con el sandbox activo, se bloquea el reintento antes de consultar el ID.
+    monkeypatch.setenv("ZENODO_API_URL", "https://sandbox.zenodo.org/api/deposit/depositions")
+    assert test_client.post(url).status_code == 303
+    assert lookups == []
+    assert published == [42]
+
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.dataset_doi is None
+        assert dataset.ds_meta_data.zenodo_api_url == api_url
+
+    # Al volver a Fakenodo, se retoma el depósito original y se publica.
+    monkeypatch.setenv("ZENODO_API_URL", api_url)
     assert test_client.post(url).status_code == 303
 
     with test_client.application.app_context():
@@ -296,6 +315,7 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
         assert dataset.ds_meta_data.dataset_doi == doi
 
     assert created == [editable_dataset]
+    assert lookups == [(api_url, 42)]
     assert sorted(uploaded) == ["primera.json", "segunda.json"]
     assert published == [42, 42]
 
@@ -384,3 +404,172 @@ def test_owner_can_download_published_dataset(test_client, editable_dataset):
         "primera.json": "2050006",
         "segunda.json": "2050007",
     }
+
+
+def test_owner_can_unlink_a_legacy_draft_and_edit_it_again(test_client, editable_dataset):
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        db.session.commit()
+
+    edit_url = f"/asignatura/edit/{editable_dataset}"
+    recover_url = f"/asignatura/recover/{editable_dataset}"
+
+    page = test_client.get(edit_url)
+    assert recover_url in page.get_data(as_text=True)
+    assert test_client.post(recover_url).status_code == 303
+    assert test_client.post(edit_url, data=_dataset_form("Plan recuperado")).status_code == 303
+
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id is None
+        assert dataset.ds_meta_data.dataset_doi is None
+        assert dataset.ds_meta_data.title == "Plan recuperado"
+
+
+@pytest.mark.parametrize(
+    "doi, api_url",
+    [
+        ("10.1234/legacy-record", None),
+        (None, "https://sandbox.zenodo.org/api/deposit/depositions"),
+    ],
+)
+def test_recovery_rejects_published_or_known_origin_datasets(test_client, editable_dataset, doi, api_url):
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        dataset.ds_meta_data.dataset_doi = doi
+        dataset.ds_meta_data.zenodo_api_url = api_url
+        db.session.commit()
+
+    response = test_client.post(f"/asignatura/recover/{editable_dataset}")
+
+    assert response.status_code == 409
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id == 42
+
+
+def test_other_user_cannot_recover_a_legacy_draft(test_client, editable_dataset):
+    app = test_client.application
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        db.session.commit()
+
+    other_client = app.test_client()
+    with app.app_context():
+        signup = other_client.post(
+            "/signup/",
+            data={
+                "email": "recovery-other@example.com",
+                "password": "otherpass",
+                "name": "Otra",
+                "surname": "Persona",
+            },
+            follow_redirects=False,
+        )
+        assert signup.status_code in (302, 303)
+
+    with app.app_context():
+        response = other_client.post(
+            f"/asignatura/recover/{editable_dataset}",
+            follow_redirects=False,
+        )
+        assert response.status_code == 404
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.deposition_id == 42
+
+
+@pytest.mark.parametrize("doi", [None, "10.5281/zenodo.42"])
+def test_restore_origin_updates_a_verified_legacy_dataset(test_client, editable_dataset, monkeypatch, doi):
+    from rosemary.commands.zenodo_restore_origin import zenodo_restore_origin
+
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        dataset.ds_meta_data.dataset_doi = doi
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(
+        zenodo_restore_origin,
+        [str(editable_dataset), "42", "sandbox", "--verified"],
+    )
+    assert result.exit_code == 0, result.output
+
+    monkeypatch.setenv("ZENODO_API_URL", "http://fakenodo:5000/api/deposit/depositions")
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.zenodo_api_url == "https://sandbox.zenodo.org/api/deposit/depositions"
+        expected_link = "https://sandbox.zenodo.org/records/42" if doi else None
+        assert dataset.get_zenodo_url() == expected_link
+
+    if doi is None:
+        page = test_client.get(f"/asignatura/edit/{editable_dataset}").get_data(as_text=True)
+        assert "Reintentar publicación" in page
+        assert f"/asignatura/recover/{editable_dataset}" not in page
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["42", "sandbox"],
+        ["99", "sandbox", "--verified"],
+    ],
+)
+def test_restore_origin_requires_verification_and_matching_deposition_id(test_client, editable_dataset, arguments):
+    from rosemary.commands.zenodo_restore_origin import zenodo_restore_origin
+
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        db.session.commit()
+
+    result = app.test_cli_runner().invoke(
+        zenodo_restore_origin,
+        [str(editable_dataset), *arguments],
+    )
+    assert result.exit_code != 0
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.zenodo_api_url is None
+
+
+def test_restore_origins_imports_an_atomic_batch(test_client, editable_dataset, tmp_path, monkeypatch):
+    from rosemary.commands.zenodo_restore_origin import zenodo_restore_origins
+
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        dataset.ds_meta_data.dataset_doi = "10.5281/zenodo.42"
+        db.session.commit()
+
+    manifest = tmp_path / "verified-origins.csv"
+    header = "dataset_id,deposition_id,backend\n"
+    valid_row = f"{editable_dataset},42,production\n"
+    manifest.write_text(header + valid_row + f"{editable_dataset},99,sandbox\n", encoding="utf-8")
+
+    runner = app.test_cli_runner()
+    result = runner.invoke(zenodo_restore_origins, [str(manifest), "--verified"])
+    assert result.exit_code != 0
+    assert "CSV line 3" in result.output
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.zenodo_api_url is None
+
+    manifest.write_text(header + valid_row, encoding="utf-8")
+    result = runner.invoke(zenodo_restore_origins, [str(manifest), "--verified"])
+    assert result.exit_code == 0, result.output
+
+    monkeypatch.setenv("ZENODO_API_URL", "http://fakenodo:5000/api/deposit/depositions")
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.get_zenodo_url() == "https://zenodo.org/records/42"

@@ -256,9 +256,14 @@ class AsignaturaService(BaseService):
             if metadata.deposition_id is None:
                 deposition = zenodo.create_new_deposition(dataset, source_keyword="asignaturas")
                 metadata.deposition_id = deposition["id"]
-                # Conservamos el ID para poder retomar el mismo depósito.
+                metadata.zenodo_api_url = zenodo.ZENODO_API_URL
                 db.session.commit()
             else:
+                if metadata.zenodo_api_url != zenodo.ZENODO_API_URL:
+                    raise AsignaturaValidationError(
+                        "No se puede reanudar la publicación con esta configuración de Zenodo. "
+                        "Comprueba el servicio en el que se creó el depósito."
+                    )
                 deposition = zenodo.get_deposition(metadata.deposition_id)
 
             deposition_id = metadata.deposition_id

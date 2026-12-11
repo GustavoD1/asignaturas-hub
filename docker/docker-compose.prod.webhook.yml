@@ -1,5 +1,4 @@
 services:
-
   web:
     container_name: web_app_container
     image: <your_dockerhub_name>/uvlhub:latest
@@ -32,7 +31,7 @@ services:
     # was a shell that never execs and never forwards the signal: docker stop
     # waited out the grace period and killed the app instead of letting it
     # shut down cleanly.
-    command: [ "sh", "/workspace/entrypoint.sh" ]
+    command: ["sh", "/workspace/entrypoint.sh"]
 
   db:
     container_name: mariadb_container

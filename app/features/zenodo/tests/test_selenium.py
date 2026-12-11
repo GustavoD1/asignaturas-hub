@@ -87,11 +87,6 @@ def _connection_check(driver, host):
     return driver.execute_async_script(FETCH_CONNECTION_CHECK)
 
 
-def _record_url(deposition_id):
-    # Development points at the Zenodo sandbox rather than production.
-    return f"https://sandbox.zenodo.org/records/{deposition_id}"
-
-
 def test_connection_check_redirects_anonymous_callers_to_login():
     driver = initialize_driver()
     try:
@@ -142,40 +137,16 @@ def test_connection_check_failure_names_the_rejected_step_and_response_code(seed
         close_driver(driver)
 
 
-def test_synchronized_dataset_links_back_to_its_own_zenodo_record():
+def test_seeded_datasets_with_unknown_origin_have_no_zenodo_record_link():
     driver = initialize_driver()
     try:
         host = get_host_for_selenium_testing()
 
-        for doi, deposition_id in SEEDED_RECORDS.items():
+        for doi in SEEDED_RECORDS:
             driver.get(f"{host}/doi/{doi}/")
 
-            expected = _record_url(deposition_id)
-            link = WebDriverWait(driver, 15).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, f'a[href="{expected}"]')),
-            )
-
-            assert link.text.strip() == expected
-            assert link.get_attribute("target") == "_blank"
-            # The page must not advertise a record belonging to another dataset.
-            for other_id in set(SEEDED_RECORDS.values()) - {deposition_id}:
-                assert not driver.find_elements(By.CSS_SELECTOR, f'a[href="{_record_url(other_id)}"]')
-    finally:
-        close_driver(driver)
-
-
-def test_dataset_page_labels_the_zenodo_record_row():
-    driver = initialize_driver()
-    try:
-        host = get_host_for_selenium_testing()
-        doi, deposition_id = next(iter(SEEDED_RECORDS.items()))
-        driver.get(f"{host}/doi/{doi}/")
-
-        link = WebDriverWait(driver, 15).until(
-            EC.presence_of_element_located((By.CSS_SELECTOR, f'a[href="{_record_url(deposition_id)}"]')),
-        )
-        row = link.find_element(By.XPATH, "ancestor::div[contains(@class, 'row')][1]")
-
-        assert "Zenodo record" in row.text
+            WebDriverWait(driver, 15).until(EC.presence_of_element_located((By.CSS_SELECTOR, "h1")))
+            page_text = driver.find_element(By.TAG_NAME, "body").text
+            assert "Zenodo record" not in page_text
     finally:
         close_driver(driver)

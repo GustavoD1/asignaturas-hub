@@ -37,6 +37,10 @@ services:
     build:
       context: ./fakenodo
       dockerfile: ../images/Dockerfile.fakenodo
+    environment:
+      FAKENODO_DATABASE_PATH: /data/fakenodo.sqlite3
+    volumes:
+      - fakenodo_data:/data
     ports:
       - "127.0.0.1:5001:5000"
     networks:
@@ -66,7 +70,14 @@ services:
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s",
+        ]
       interval: 10s
       timeout: 7s
       start_period: 60s
@@ -125,6 +136,7 @@ services:
 
 volumes:
   db_data:
+  fakenodo_data:
   elasticsearch_data:
 
 networks:

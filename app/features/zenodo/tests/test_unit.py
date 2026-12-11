@@ -60,7 +60,15 @@ def test_access_token_is_read_from_the_environment(monkeypatch):
     assert service.headers == {"Content-Type": "application/json"}
 
 
-def test_missing_access_token_leaves_the_param_empty(monkeypatch):
-    service = _service(monkeypatch, FLASK_ENV="development")
-    assert service.ZENODO_ACCESS_TOKEN is None
-    assert service.params == {"access_token": None}
+@pytest.mark.parametrize("token_env", [{}, {"ZENODO_ACCESS_TOKEN": ""}])
+def test_fakenodo_uses_configured_api_url_without_sending_an_empty_token(monkeypatch, token_env):
+    api_url = "http://fakenodo:5000/api/deposit/depositions"
+    service = _service(
+        monkeypatch,
+        FLASK_ENV="development",
+        ZENODO_API_URL=api_url,
+        **token_env,
+    )
+
+    assert service.ZENODO_API_URL == api_url
+    assert service.params == {}

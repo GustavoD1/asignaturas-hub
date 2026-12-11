@@ -7,7 +7,7 @@
       ansible.builtin.get_url:
         url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
         dest: /usr/share/keyrings/elasticsearch.asc
-        mode: '0644'
+        mode: "0644"
 
     - name: Add the Elastic 9.x APT repository
       ansible.builtin.apt_repository:
@@ -23,7 +23,7 @@
     - name: Persist the required Linux memory map limit
       ansible.builtin.copy:
         dest: /etc/sysctl.d/99-elasticsearch.conf
-        mode: '0644'
+        mode: "0644"
         content: |
           vm.max_map_count = 1048576
 
@@ -41,7 +41,7 @@
         dest: /etc/elasticsearch/elasticsearch.yml
         owner: root
         group: elasticsearch
-        mode: '0640'
+        mode: "0640"
         content: |
           discovery.type: single-node
           network.host: 127.0.0.1
@@ -58,7 +58,7 @@
         dest: /etc/elasticsearch/jvm.options.d/heap.options
         owner: root
         group: elasticsearch
-        mode: '0640'
+        mode: "0640"
         content: |
           -Xms512m
           -Xmx512m

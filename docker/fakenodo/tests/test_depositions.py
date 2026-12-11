@@ -1,5 +1,6 @@
 import unittest
 from io import BytesIO
+from tempfile import TemporaryDirectory
 
 import pytest
 from fakenodo_app import create_app
@@ -401,3 +402,96 @@ class DepositionTests(unittest.TestCase):
         self.assertFalse(draft["submitted"])
         self.assertNotIn("doi", draft)
         self.assertEqual(self.client.get(original_url).get_json(), original)
+
+    def test_record_becomes_available_after_publication(self):
+        metadata = {"title": "Public record"}
+        created = self.client.post(DEPOSITIONS_URL, json={"metadata": metadata})
+        self.assertEqual(created.status_code, 201)
+        deposition_id = created.get_json()["id"]
+        record_url = f"/records/{deposition_id}"
+
+        self.assertEqual(self.client.get(record_url).status_code, 404)
+
+        published = self.client.post(f"{DEPOSITIONS_URL}/{deposition_id}/actions/publish")
+        self.assertEqual(published.status_code, 202)
+
+        record = self.client.get(record_url)
+        self.assertEqual(record.status_code, 200)
+        self.assertEqual(record.get_json(), published.get_json())
+
+    def test_unknown_record_returns_404(self):
+        response = self.client.get("/records/999999")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_persists_records_files_versions_and_id_counter_when_reopened(self):
+        with TemporaryDirectory() as directory:
+            database_path = f"{directory}/fakenodo.sqlite3"
+            client = create_app(database_path).test_client()
+
+            created = client.post(DEPOSITIONS_URL, json={"metadata": {"title": "Original"}})
+            self.assertEqual(created.status_code, 201)
+            original_id = created.get_json()["id"]
+            original_url = f"{DEPOSITIONS_URL}/{original_id}"
+
+            uploaded = client.post(
+                f"{original_url}/files",
+                data={"name": "model.uvl", "file": (BytesIO(b"Root"), "model.uvl")},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(uploaded.status_code, 201)
+
+            published = client.post(f"{original_url}/actions/publish")
+            self.assertEqual(published.status_code, 202)
+            original = published.get_json()
+
+            version = client.post(f"{original_url}/actions/newversion")
+            self.assertEqual(version.status_code, 201)
+            draft_url = version.get_json()["links"]["latest_draft"]
+
+            discarded = client.post(DEPOSITIONS_URL, json={})
+            self.assertEqual(discarded.status_code, 201)
+            discarded_id = discarded.get_json()["id"]
+            self.assertEqual(client.delete(f"{DEPOSITIONS_URL}/{discarded_id}").status_code, 204)
+
+            reopened = create_app(database_path).test_client()
+            record = reopened.get(f"/records/{original_id}")
+            self.assertEqual(record.status_code, 200)
+            self.assertEqual(record.get_json(), original)
+
+            unchanged = reopened.post(f"{draft_url}/actions/publish")
+            self.assertEqual(unchanged.status_code, 409)
+
+            replacement = reopened.post(
+                f"{draft_url}/files",
+                data={"name": "model.uvl", "file": (BytesIO(b"Main"), "model.uvl")},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(replacement.status_code, 201)
+
+            new_version = reopened.post(f"{draft_url}/actions/publish")
+            self.assertEqual(new_version.status_code, 202)
+            self.assertNotEqual(new_version.get_json()["doi"], original["doi"])
+            self.assertEqual(new_version.get_json()["conceptdoi"], original["conceptdoi"])
+
+            next_deposition = reopened.post(DEPOSITIONS_URL, json={})
+            self.assertEqual(next_deposition.status_code, 201)
+            self.assertGreater(next_deposition.get_json()["id"], discarded_id)
+
+    def test_independent_databases_do_not_reuse_dois_for_the_same_id(self):
+        publications = []
+
+        for _ in range(2):
+            client = create_app().test_client()
+            created = client.post(DEPOSITIONS_URL, json={})
+            self.assertEqual(created.status_code, 201)
+            deposition_id = created.get_json()["id"]
+
+            published = client.post(f"{DEPOSITIONS_URL}/{deposition_id}/actions/publish")
+            self.assertEqual(published.status_code, 202)
+            publications.append(published.get_json())
+
+        first, second = publications
+        self.assertEqual(first["id"], second["id"])
+        self.assertNotEqual(first["doi"], second["doi"])
+        self.assertNotEqual(first["conceptdoi"], second["conceptdoi"])

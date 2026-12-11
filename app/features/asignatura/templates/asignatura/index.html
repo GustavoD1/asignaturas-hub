@@ -292,13 +292,27 @@
     </div>
 </form>
 {% if dataset is defined and publish_form is defined %}
-    <form method="post"
-          action="{{ url_for('asignatura.publish_dataset', dataset_id=dataset.id) }}">
-        {{ publish_form.hidden_tag() }}
-        <button type="submit" class="btn btn-primary btn-asignatura-publicar">
-            {{ "Reintentar publicación" if dataset.ds_meta_data.deposition_id
-               else "Publicar en Zenodo" }}
-        </button>
-    </form>
+    {% if not dataset.ds_meta_data.dataset_doi and dataset.ds_meta_data.deposition_id is not none
+          and not dataset.ds_meta_data.zenodo_api_url %}
+        <form method="post"
+              action="{{ url_for('asignatura.recover_legacy_draft', dataset_id=dataset.id) }}">
+            {{ publish_form.hidden_tag() }}
+            <p>
+                Este borrador está asociado a un depósito cuyo origen se desconoce.
+                Si lo desvinculas, la próxima publicación creará un depósito nuevo.
+                El depósito anterior puede seguir existiendo.
+            </p>
+            <button type="submit" class="btn btn-outline-warning">Desvincular depósito anterior</button>
+        </form>
+    {% else %}
+        <form method="post"
+              action="{{ url_for('asignatura.publish_dataset', dataset_id=dataset.id) }}">
+            {{ publish_form.hidden_tag() }}
+            <button type="submit" class="btn btn-primary btn-asignatura-publicar">
+                {{ "Reintentar publicación" if dataset.ds_meta_data.deposition_id
+                   else "Publicar en Zenodo" }}
+            </button>
+        </form>
+    {% endif %}
 {% endif %}
 {% endblock %}
