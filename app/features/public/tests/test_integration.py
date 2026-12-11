@@ -3,6 +3,7 @@
 import pytest
 
 from app import db
+from app.features.asignatura.models import AsignaturaDataset
 from app.features.auth.models import User
 from app.features.dataset.models import DataSet, DSDownloadRecord, DSMetaData, DSViewRecord, PublicationType
 from app.features.featuremodel.models import FeatureModel
@@ -64,10 +65,18 @@ def _seed_landing_page_data():
 
 def test_index_renders_on_an_empty_database(test_app, test_client):
     """A fresh install must not blow up on the landing page."""
-    response = test_client.get("/")
+    response = test_client.get("/", base_url="https://asignaturas.example")
     assert response.status_code == 200
 
     html = response.get_data(as_text=True)
+    assert 'rel="canonical" href="https://asignaturas.example/"' in html
+    assert (
+        'property="og:description" content="A repository for university subject datasets and UVL feature models."'
+        in html
+    )
+    assert 'rel="icon" type="image/png" href="/static/img/icons/asignaturas-hub.png"' in html
+    assert 'href="https://github.com/GustavoD1/asignaturas-hub/issues"' in html
+    assert 'href="https://github.com/diverso-lab/uvlhub"' in html
     assert "Hub statistics" in html
     assert "0 datasets" in html
     assert "0 feature models" in html
@@ -105,7 +114,10 @@ def test_index_lists_only_synchronized_datasets(test_app, test_client):
     assert html.index("Beta models") < html.index("Alpha models")
 
 
-def test_index_renders_a_synchronized_dataset_without_tags(test_app, test_client):
+@pytest.mark.parametrize(
+    ("model", "download_path"), [(DataSet, "/dataset/download"), (AsignaturaDataset, "/asignatura/download")]
+)
+def test_index_renders_a_synchronized_dataset_without_tags(test_app, test_client, model, download_path):
     """A synchronized dataset whose metadata has NULL tags must not break the landing page."""
     with test_app.app_context():
         user = User(email="tagless@example.com", password="ownerpass")
@@ -122,12 +134,16 @@ def test_index_renders_a_synchronized_dataset_without_tags(test_app, test_client
         db.session.add(meta)
         db.session.commit()
 
-        db.session.add(DataSet(user_id=user.id, ds_meta_data_id=meta.id))
+        dataset = model(user_id=user.id, ds_meta_data_id=meta.id)
+        db.session.add(dataset)
         db.session.commit()
+        dataset_id = dataset.id
 
     response = test_client.get("/")
     assert response.status_code == 200
-    assert "Tagless models" in response.get_data(as_text=True)
+    html = response.get_data(as_text=True)
+    assert "Tagless models" in html
+    assert f'href="{download_path}/{dataset_id}"' in html
 
 
 def test_index_is_available_to_anonymous_visitors(test_client):

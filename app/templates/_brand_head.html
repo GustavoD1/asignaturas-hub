@@ -1,0 +1,17 @@
+{% set description = 'A repository for university subject datasets and UVL feature models.' %}
+{% set document_title %}{% if page_title|trim %}{{ page_title|trim }} | {% endif %}{{ FLASK_APP_NAME }}{% endset %}
+<title>{{ document_title }}</title>
+<meta name="description" content="{{ description }}">
+<meta name="author" content="University of Seville">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename=BRAND_ICON) }}">
+{% if not error_page %}
+<link rel="canonical" href="{{ request.base_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ FLASK_APP_NAME }}">
+<meta property="og:title" content="{{ document_title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ request.base_url }}">
+<meta property="og:image" content="{{ url_for('static', filename=BRAND_ICON, _external=True) }}">
+<meta property="og:image:alt" content="Asignaturas Hub logo">
+<meta name="twitter:card" content="summary">
+{% endif %}

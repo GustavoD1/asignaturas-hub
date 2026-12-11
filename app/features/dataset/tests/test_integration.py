@@ -117,7 +117,7 @@ def test_doi_landing_page_renders_the_dataset_and_sets_a_view_cookie(test_client
     # The shared DOI copy button must be present exactly once.
     assert response.data.count(b'id="dataset_public_url"') == 1
     assert response.status_code == 200
-    assert "Findable dataset" in body
+    assert "<title>Findable dataset | " in body
     assert "view_cookie" in response.headers.get("Set-Cookie", "")
 
 

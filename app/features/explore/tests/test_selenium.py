@@ -80,8 +80,7 @@ def test_explore_page_offers_the_whole_search_form():
         host = get_host_for_selenium_testing()
         open_explore(driver, host)
 
-        # Not driver.title: base_template.html hardcodes the <title> and never
-        # renders the per-page {% block title %}.
+        assert driver.title.startswith("Explore | ")
         assert driver.find_element(By.CSS_SELECTOR, "h1").text.strip() == "Explore"
 
         # The search posts JSON back to /explore, so the token it reads has to

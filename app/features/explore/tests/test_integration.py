@@ -231,7 +231,7 @@ def test_search_returns_published_asignatura_dataset(
     assert detail_response.status_code == 200
 
     # Shared dataset metadata.
-    assert b"Software Subjects" in detail_response.data
+    assert b"<title>Software Subjects | " in detail_response.data
     assert b"Academic software engineering subjects" in detail_response.data
 
     # Asignatura-specific academic information.
