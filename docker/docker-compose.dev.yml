@@ -10,6 +10,8 @@ services:
     container_name: web_app_container
     env_file:
       - ../.env
+    environment:
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
     expose:
       - "5000"
     depends_on:
@@ -26,7 +28,21 @@ services:
     # was a shell that never execs and never forwards the signal: docker stop
     # waited out the grace period and killed the app instead of letting it
     # shut down cleanly.
-    command: [ "sh", "/workspace/docker/entrypoints/development_entrypoint.sh" ]
+    command: ["sh", "/workspace/docker/entrypoints/development_entrypoint.sh"]
+    networks:
+      - uvlhub_network
+
+  fakenodo:
+    container_name: fakenodo_container
+    build:
+      context: ./fakenodo
+      dockerfile: ../images/Dockerfile.fakenodo
+    environment:
+      FAKENODO_DATABASE_PATH: /data/fakenodo.sqlite3
+    volumes:
+      - fakenodo_data:/data
+    ports:
+      - "127.0.0.1:5001:5000"
     networks:
       - uvlhub_network
 
@@ -45,9 +61,33 @@ services:
     networks:
       - uvlhub_network
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.8
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+    mem_limit: 1g
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s",
+        ]
+      interval: 10s
+      timeout: 7s
+      start_period: 60s
+      retries: 6
+    networks:
+      - uvlhub_network
+
   nginx:
     container_name: nginx_web_server_container
-    image: nginx:1.29.1
+    image: nginx:1.31.9
     volumes:
       - ./nginx/nginx.dev.conf:/etc/nginx/nginx.conf
       - ./nginx/html:/usr/share/nginx/html
@@ -96,6 +136,8 @@ services:
 
 volumes:
   db_data:
+  fakenodo_data:
+  elasticsearch_data:
 
 networks:
   uvlhub_network:

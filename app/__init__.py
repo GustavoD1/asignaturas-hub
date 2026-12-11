@@ -13,6 +13,7 @@ from splent_framework.nav.nav_registry import get_nav_items
 from sqlalchemy.engine import make_url
 
 from app.feature_loader import register_features
+from app.features.dataset.api_docs import init_api_docs
 
 load_dotenv()
 
@@ -30,12 +31,14 @@ def create_app(config_name: str = "development") -> Flask:
     app = Flask(__name__)
 
     ConfigManager(app).load_config(config_name=config_name)
+    app.config["ELASTICSEARCH_URL"] = os.getenv("ELASTICSEARCH_URL") or None
     _apply_database_port(app)
     db.init_app(app)
     migrate.init_app(app, db)
 
     env = "prod" if config_name == "production" else "dev"
     register_features(app, env=env)
+    init_api_docs(app)
     LoggingManager(app).setup_logging()
     ErrorHandlerManager(app).register_error_handlers()
     _setup_jinja_globals(app)
@@ -81,13 +84,19 @@ def _setup_jinja_globals(app: Flask) -> None:
     nav registry is written for a theme to consume, and this application is
     its own theme.
     """
+    app_name = (os.getenv("FLASK_APP_NAME") or "").strip()
+    if app_name.casefold() in {"", "uvlhub", "uvlhub.io", "uvlhub.io(dev)"}:
+        app_name = "Asignaturas Hub"
+
     JinjaManager(
         app,
         context={
-            "FLASK_APP_NAME": os.getenv("FLASK_APP_NAME"),
+            "FLASK_APP_NAME": app_name,
             "FLASK_ENV": os.getenv("FLASK_ENV"),
             "DOMAIN": os.getenv("DOMAIN", "localhost"),
             "APP_VERSION": get_app_version(),
+            "BRAND_ICON": "img/icons/asignaturas-hub.png",
+            "PROJECT_REPOSITORY_URL": "https://github.com/GustavoD1/asignaturas-hub",
         },
     )
     app.jinja_env.globals["get_nav_items"] = get_nav_items

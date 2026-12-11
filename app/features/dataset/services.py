@@ -17,7 +17,9 @@ from app.features.dataset.repositories import (
     DSDownloadRecordRepository,
     DSMetaDataRepository,
     DSViewRecordRepository,
+    PublishedDatasetRepository,
 )
+from app.features.dataset.storage import dataset_upload_dir
 from app.features.featuremodel.repositories import FeatureModelRepository, FMMetaDataRepository
 from app.features.hubfile.repositories import (
     HubfileDownloadRecordRepository,
@@ -36,7 +38,7 @@ def calculate_checksum_and_size(file_path):
         return hash_md5, file_size
 
 
-class DataSetService(BaseService):
+class UVLDatasetService(BaseService):
     def __init__(self):
         super().__init__(DataSetRepository())
         self.feature_model_repository = FeatureModelRepository()
@@ -53,8 +55,7 @@ class DataSetService(BaseService):
         current_user = AuthenticationService().get_authenticated_user()
         source_dir = current_user.temp_folder()
 
-        working_dir = os.getenv("WORKING_DIR", "")
-        dest_dir = os.path.join(working_dir, "uploads", f"user_{current_user.id}", f"dataset_{dataset.id}")
+        dest_dir = dataset_upload_dir(current_user.id, dataset.id)
 
         os.makedirs(dest_dir, exist_ok=True)
 
@@ -205,9 +206,13 @@ class DataSetService(BaseService):
         except Exception as exc:
             logger.exception("Exception while creating deposition in Zenodo: %s", exc)
 
-        if zenodo_data.get("conceptrecid"):
-            deposition_id = zenodo_data.get("id")
-            self.update_dsmetadata(dataset.ds_meta_data_id, deposition_id=deposition_id)
+        deposition_id = zenodo_data.get("id")
+        if deposition_id is not None:
+            self.update_dsmetadata(
+                dataset.ds_meta_data_id,
+                deposition_id=deposition_id,
+                zenodo_api_url=zenodo.ZENODO_API_URL,
+            )
             try:
                 for feature_model in dataset.feature_models:
                     zenodo.upload_file(dataset, deposition_id, feature_model)
@@ -237,8 +242,7 @@ class DataSetService(BaseService):
         import tempfile
         from zipfile import ZipFile
 
-        working_dir = os.getenv("WORKING_DIR", "")
-        source_dir = os.path.join(working_dir, "uploads", f"user_{dataset.user_id}", f"dataset_{dataset.id}")
+        source_dir = dataset_upload_dir(dataset.user_id, dataset.id)
         tmp_dir = tempfile.mkdtemp()
         zip_name = f"dataset_{dataset.id}.zip"
         zip_path = os.path.join(tmp_dir, zip_name)
@@ -255,6 +259,11 @@ class DataSetService(BaseService):
     def get_uvlhub_doi(self, dataset: DataSet) -> str:
         domain = os.getenv("DOMAIN", "localhost")
         return f"http://{domain}/doi/{dataset.ds_meta_data.dataset_doi}"
+
+
+# The current application surface is UVL-only; preserve its existing service
+# import while naming the implementation for the subtype it operates on.
+DataSetService = UVLDatasetService
 
 
 class AuthorService(BaseService):
@@ -342,3 +351,16 @@ class SizeService:
             return f"{round(size / (1024 ** 2), 2)} MB"
         else:
             return f"{round(size / (1024 ** 3), 2)} GB"
+
+
+class PublishedDatasetService:
+    """Expose published datasets independently of their concrete subtype."""
+
+    def __init__(self):
+        self.repository = PublishedDatasetRepository()
+
+    def get_published_datasets(self):
+        return self.repository.get_published_datasets()
+
+    def get_published_dataset(self, dataset_id: int):
+        return self.repository.get_published_dataset(dataset_id)

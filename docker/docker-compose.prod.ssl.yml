@@ -1,10 +1,12 @@
 services:
-
   web:
     container_name: web_app_container
     image: <your_dockerhub_name>/uvlhub:latest
     env_file:
       - ../.env
+    environment:
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
+      ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:-}
     # Not published to the host: nginx is the only thing that talks to the app,
     # and it does so over the compose network. Publishing 5000 would let anyone
     # reach the application bypassing the proxy -- and, in the SSL stack, would
@@ -24,7 +26,7 @@ services:
     # was a shell that never execs and never forwards the signal: docker stop
     # waited out the grace period and killed the app instead of letting it
     # shut down cleanly.
-    command: [ "sh", "/workspace/entrypoint.sh" ]
+    command: ["sh", "/workspace/entrypoint.sh"]
 
   db:
     container_name: mariadb_container
@@ -38,9 +40,14 @@ services:
     volumes:
       - db_data:/var/lib/mysql
 
+  elasticsearch:
+    extends:
+      file: docker-compose.prod.yml
+      service: elasticsearch
+
   nginx:
     container_name: nginx_web_server_container
-    image: nginx:1.29.1
+    image: nginx:1.31.9
     volumes:
       - ./nginx/nginx.prod.ssl.conf:/etc/nginx/nginx.conf
       - ./nginx/html:/usr/share/nginx/html
@@ -70,3 +77,4 @@ services:
 
 volumes:
   db_data:
+  elasticsearch_data:

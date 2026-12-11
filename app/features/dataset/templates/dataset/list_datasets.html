@@ -37,7 +37,7 @@
                                     <a href="{{ dataset.get_uvlhub_doi() }}">
                                         <i data-feather="eye"></i>
                                     </a>
-                                    <a href="{{ url_for('dataset.download_dataset', dataset_id=dataset.id) }}">
+                                    <a href="{{ url_for('asignatura.download_dataset' if dataset.dataset_type == 'asignatura' else 'dataset.download_dataset', dataset_id=dataset.id) }}">
                                         <i data-feather="download"></i>
                                     </a>
                                 </td>
@@ -101,7 +101,12 @@
                                             <a href="{{ url_for('dataset.get_unsynchronized_dataset', dataset_id=local_dataset.id) }}">
                                                 <i data-feather="eye"></i>
                                             </a>
-                                            <a href="{{ url_for('dataset.download_dataset', dataset_id=local_dataset.id) }}">
+                                            {% if local_dataset.dataset_type == 'asignatura' %}
+                                            <a href="{{ url_for('asignatura.edit_dataset', dataset_id=local_dataset.id) }}" title="Editar">
+                                                <i data-feather="edit"></i>
+                                            </a>
+                                            {% endif %}
+                                            <a href="{{ url_for('asignatura.download_dataset' if local_dataset.dataset_type == 'asignatura' else 'dataset.download_dataset', dataset_id=local_dataset.id) }}">
                                                 <i data-feather="download"></i>
                                             </a>
                                         </td>

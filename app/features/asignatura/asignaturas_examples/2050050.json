@@ -1,0 +1,17 @@
+{
+  "codigo": "2050050",
+  "nombre": "Proceso Software y Gestión I",
+  "curso": 3,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "FRANCISCO JOSE DOMINGUEZ MAYO",
+    "JAVIER JESUS GUTIERREZ RODRIGUEZ",
+    "MANUEL MEJIAS RISOTO",
+    "MARÍA DOLORES ACUÑA GARRIDO",
+    "MIGUEL ANGEL OLIVERO GONZALEZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050050"
+}

@@ -1,0 +1,17 @@
+{
+  "codigo": "2050012",
+  "nombre": "Lógica Informática",
+  "curso": 2,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "CIENCIAS DE LA COMPUTACIÓN E INTELIGENCIA ARTIFICIAL",
+  "profesores": [
+    "ALVARO ROMERO JIMENEZ",
+    "ANDRES CORDON FRANCO",
+    "GABRIEL CHAVES BENITEZ",
+    "JOSE LUIS PRO MARTIN",
+    "MARIA CARMEN GRACIANI DIAZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050012"
+}

@@ -1,0 +1,24 @@
+{
+  "codigo": "2050010",
+  "nombre": "Análisis y Diseño de Datos y Algoritmos",
+  "curso": 2,
+  "duracion": "A",
+  "creditos": 12.0,
+  "tipo_formacion": "OB",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "ANDRES JIMENEZ RAMIREZ",
+    "ANTONIO RODRIGUEZ RUIZ",
+    "CARMELO DEL VALLE SEVILLANO",
+    "DIANA BORREGO NUÑEZ",
+    "FRANCISCO FERNANDO DE LA ROSA TROYANO",
+    "FRANCISCO JAVIER FERRER TROYANO",
+    "IRENE BARBA RODRIGUEZ",
+    "JAVIER JESUS GUTIERREZ RODRIGUEZ",
+    "JOSE ENRIQUE SANCHEZ LOPEZ",
+    "MANUEL GARCIA ROMERO",
+    "MARIA DEL MAR MARTINEZ BALLESTEROS",
+    "RAFAEL CEBALLOS GUERRERO"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050010"
+}

@@ -1,0 +1,15 @@
+{
+  "codigo": "2050027",
+  "nombre": "Acceso Inteligente a la Información",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "LENGUAJES Y SISTEMAS INFORMÁTICOS",
+  "profesores": [
+    "FRANCISCO JAVIER ORTEGA RODRIGUEZ",
+    "JOSE ENRIQUE SANCHEZ LOPEZ",
+    "VICENTE CARRILLO MONTERO"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050027"
+}

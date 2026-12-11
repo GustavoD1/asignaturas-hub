@@ -1,0 +1,318 @@
+{% extends "base_template.html" %}
+
+{% block title %}
+    {{ "Editar" if dataset is defined else "Subir" }} dataset de asignaturas
+{% endblock %}
+
+{% macro render_field(field, help_id=none) %}
+    <div class="mb-3">
+        {{ field.label(class_="form-label") }}
+        {% if field.flags.required %}
+            <span aria-hidden="true">*</span>
+        {% endif %}
+
+        {% if field.errors %}
+            {% set error_id = field.id ~ "-errors" %}
+            {% set described_by = (help_id ~ " " if help_id else "") ~ error_id %}
+            {{ field(class_="form-control is-invalid",
+                     aria_invalid="true",
+                     aria_describedby=described_by,
+                     **kwargs) }}
+            <div id="{{ error_id }}-errors" class="invalid-feedback">
+                {% for error in field.errors %}
+                    <div>{{ error }}</div>
+                {% endfor %}
+            </div>
+        {% elif help_id %}
+            {{ field(class_="form-control", aria_describedby=help_id, **kwargs) }}
+        {% else %}
+            {{ field(class_="form-control", **kwargs) }}
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% block content %}
+<h1 class="h2 mb-3">
+    <strong>{{ "Editar" if dataset is defined else "Subir" }}</strong>
+    dataset de asignaturas
+</h1>
+
+{% set errores_transitorios = get_flashed_messages(
+    category_filter=["asignatura-upload-error"]
+) %}
+{% set errores_visibles = (errores | default(()) | list) + errores_transitorios %}
+{% set errores_csrf = form.csrf_token.errors if form.csrf_token is defined else [] %}
+
+{% if errores_visibles or errores_csrf %}
+    <div id="asignatura-alerta-errores" class="alert alert-danger" role="alert">
+        <ul class="mb-0">
+            {% for error in errores_visibles %}
+                <li>{{ error }}</li>
+            {% endfor %}
+            {% for error in errores_csrf %}
+                <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        <button type="button" class="btn btn-outline-danger btn-sm mt-2"
+                id="asignatura-cerrar-errores">
+            Cerrar
+        </button>
+    </div>
+{% endif %}
+
+{% for mensaje in get_flashed_messages(
+    category_filter=["asignatura-upload-success"]
+) %}
+    <p class="alert alert-success" role="status">{{ mensaje }}</p>
+{% endfor %}
+
+<form method="post"
+      action="{{ url_for('asignatura.edit_dataset', dataset_id=dataset.id)
+                if dataset is defined else url_for('asignatura.validate_upload') }}"
+      enctype="multipart/form-data">
+    {{ form.hidden_tag() }}
+
+    <div class="row">
+        <div class="col-12 col-xl-6">
+            <section aria-labelledby="asignatura-info-heading">
+                <h2 class="h3 mb-3" id="asignatura-info-heading">Información general</h2>
+
+                <div class="row ps-4">
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.title) }}
+                    </div>
+                    <div class="col-12">
+                        {{ render_field(form.desc, rows=4) }}
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.publication_type) }}
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.publication_doi) }}
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        {{ render_field(form.tags) }}
+                    </div>
+                </div>
+            </section>
+
+            <section class="mt-4 mb-4" aria-labelledby="asignatura-authors-heading">
+                <h2 class="h3 mb-3" id="asignatura-authors-heading">Autores del dataset</h2>
+
+                <div class="ps-4">
+                    {% if dataset is defined %}
+                        <ul class="list-group">
+                            {% for author in dataset.ds_meta_data.authors %}
+                                <li class="list-group-item">
+                                    {{ author.name }}
+                                    {% if author.affiliation %} · {{ author.affiliation }}{% endif %}
+                                    {% if author.orcid %} · {{ author.orcid }}{% endif %}
+                                </li>
+                            {% else %}
+                                <li class="list-group-item">Sin autores registrados.</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                    <div class="row">
+                        <div class="col-lg-6 col-12 mb-3">
+                            <label class="form-label" for="asignatura-autor-principal">
+                                Nombre del autor
+                            </label>
+                            <input id="asignatura-autor-principal" class="form-control" disabled
+                                   value="{{ current_user.profile.surname }}, {{ current_user.profile.name }}">
+                        </div>
+
+                        <div class="col-lg-6 col-12 mb-3">
+                            <label class="form-label" for="asignatura-afiliacion-principal">
+                                Afiliación
+                            </label>
+                            <input id="asignatura-afiliacion-principal" class="form-control" disabled
+                                   value="{{ current_user.profile.affiliation or '' }}">
+                        </div>
+
+                        <div class="col-lg-6 col-12 mb-3">
+                            <label class="form-label" for="asignatura-orcid-principal">
+                                ORCID
+                            </label>
+                            <input id="asignatura-orcid-principal" class="form-control" disabled
+                                   value="{{ current_user.profile.orcid or '' }}">
+                        </div>
+                    </div>
+
+                    <div id="asignatura-authors">
+                        {% for author in form.authors %}
+                            <fieldset class="mb-3" data-author
+                                      style="border: 2px dotted #ccc; border-radius: 10px;
+                                             padding: 10px; background-color: white;">
+                                <legend class="h6">Autor adicional</legend>
+
+                                <div class="row">
+                                    <div class="col-lg-6 col-12">
+                                        {{ render_field(author.form.name) }}
+                                    </div>
+                                    <div class="col-lg-6 col-12">
+                                        {{ render_field(author.form.affiliation) }}
+                                    </div>
+                                    <div class="col-lg-6 col-12">
+                                        {{ render_field(author.form.orcid) }}
+                                    </div>
+                                </div>
+
+                                <button type="button" class="btn btn-danger btn-sm"
+                                        data-remove-author>
+                                    Quitar autor
+                                </button>
+                            </fieldset>
+                        {% endfor %}
+                    </div>
+
+                    <button type="button" class="btn btn-secondary" id="asignatura-add-author">
+                        Añadir autor
+                    </button>
+
+                    <template id="asignatura-author-template">
+                        <fieldset class="mb-3" data-author
+                                  style="border: 2px dotted #ccc; border-radius: 10px;
+                                         padding: 10px; background-color: white;">
+                            <legend class="h6">Autor adicional</legend>
+
+                            <div class="row">
+                                <div class="col-lg-6 col-12 mb-3">
+                                    <label class="form-label" data-author-field="name">Nombre</label>
+                                    <span aria-hidden="true">*</span>
+                                    <input type="text" class="form-control"
+                                           data-author-field="name" required>
+                                </div>
+
+                                <div class="col-lg-6 col-12 mb-3">
+                                    <label class="form-label" data-author-field="affiliation">
+                                        Afiliación
+                                    </label>
+                                    <input type="text" class="form-control"
+                                           data-author-field="affiliation">
+                                </div>
+
+                                <div class="col-lg-6 col-12 mb-3">
+                                    <label class="form-label" data-author-field="orcid">ORCID</label>
+                                    <input type="text" class="form-control" data-author-field="orcid">
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn btn-danger btn-sm"
+                                    data-remove-author>
+                                Quitar autor
+                            </button>
+                        </fieldset>
+                    </template>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <section aria-labelledby="asignatura-files-heading">
+                <h2 class="h3 mb-3" id="asignatura-files-heading">Archivos de asignaturas</h2>
+
+                <div class="ps-4">
+                    {% if dataset is defined %}
+                        <h3 class="h5">Archivos actuales ({{ archivos_actuales | length }})</h3>
+
+                        {% if archivos_actuales %}
+                            <ul class="list-group mb-3">
+                                {% for archivo, nombre in archivos_actuales %}
+                                    <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                                        <span class="text-break me-auto">{{ nombre }}</span>
+
+                                        <small class="text-muted text-nowrap">
+                                            {% if archivo.size < 1024 %}
+                                                {{ archivo.size }} B
+                                            {% else %}
+                                                {{ "%.1f" | format(archivo.size / 1024) }} KiB
+                                            {% endif %}
+                                        </small>
+
+                                        <div class="form-check mb-0">
+                                            <input class="form-check-input" type="checkbox"
+                                                id="quitar-archivo-{{ archivo.id }}"
+                                                name="remove_file_ids" value="{{ archivo.id }}"
+                                                {% if archivo.id in (marked_ids | default([])) %}checked{% endif %}>
+                                            <label class="form-check-label text-nowrap"
+                                                for="quitar-archivo-{{ archivo.id }}">
+                                                Quitar<span class="visually-hidden"> {{ nombre }}</span>
+                                            </label>
+                                        </div>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+
+                            <a class="btn btn-outline-secondary mb-4"
+                            href="{{ url_for('asignatura.download_dataset', dataset_id=dataset.id) }}">
+                                Descargar ZIP actual
+                            </a>
+                        {% else %}
+                            <p class="text-muted">Este dataset no tiene archivos guardados.</p>
+                        {% endif %}
+
+                        <h3 class="h5">Añadir archivos</h3>
+                        <p class="text-muted">
+                            Se conservarán los archivos actuales que dejes sin marcar.
+                            Las bajas y los nuevos JSON se aplican al guardar los cambios.
+                        </p>
+                    {% endif %}
+
+                    <p class="text-muted" id="asignatura-file-help">
+                        Cada archivo <code>.json</code> debe contener una sola asignatura
+                        y ocupar como máximo 1 MiB. Puedes añadir varios archivos al mismo dataset.
+                    </p>
+
+                    <div id="asignatura-dropzone" class="mb-3" hidden>
+                        <div class="dz-message">
+                            <p class="mb-2">Arrastra aquí tus archivos JSON</p>
+                            <button type="button" class="btn btn-outline-secondary"
+                                    id="asignatura-elegir-archivos"
+                                    aria-describedby="asignatura-file-help">
+                                Elegir archivos JSON
+                            </button>
+                        </div>
+                    </div>
+
+                    {{ form.archivos(hidden=true, required=false, accept=".json") }}
+
+                    {% for error in form.archivos.errors %}
+                        <p class="text-danger" role="alert">{{ error }}</p>
+                    {% endfor %}
+
+                    {{ form.submit(class_="btn btn-primary") }}
+                    {% if dataset is not defined %}
+                        {{ form.publish(class_="btn btn-outline-primary") }}
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </div>
+</form>
+{% if dataset is defined and publish_form is defined %}
+    {% if not dataset.ds_meta_data.dataset_doi and dataset.ds_meta_data.deposition_id is not none
+          and not dataset.ds_meta_data.zenodo_api_url %}
+        <form method="post"
+              action="{{ url_for('asignatura.recover_legacy_draft', dataset_id=dataset.id) }}">
+            {{ publish_form.hidden_tag() }}
+            <p>
+                Este borrador está asociado a un depósito cuyo origen se desconoce.
+                Si lo desvinculas, la próxima publicación creará un depósito nuevo.
+                El depósito anterior puede seguir existiendo.
+            </p>
+            <button type="submit" class="btn btn-outline-warning">Desvincular depósito anterior</button>
+        </form>
+    {% else %}
+        <form method="post"
+              action="{{ url_for('asignatura.publish_dataset', dataset_id=dataset.id) }}">
+            {{ publish_form.hidden_tag() }}
+            <button type="submit" class="btn btn-primary btn-asignatura-publicar">
+                {{ "Reintentar publicación" if dataset.ds_meta_data.deposition_id
+                   else "Publicar en Zenodo" }}
+            </button>
+        </form>
+    {% endif %}
+{% endif %}
+{% endblock %}

@@ -112,10 +112,30 @@ def subdomain_index(doi):
     # Get dataset
     dataset = ds_meta_data.data_set
 
+    if dataset is None:
+        abort(404)
+
+    # Select the detail template according to the dataset type.
+    templates_by_type = {
+        "uvl": "dataset/view_dataset.html",
+        "asignatura": "asignatura/view_dataset.html",
+    }
+
+    template_name = templates_by_type.get(dataset.dataset_type)
+
+    if template_name is None:
+        abort(404)
+
     # Save the cookie to the user's browser
     user_cookie = ds_view_record_service.create_cookie(dataset=dataset)
-    resp = make_response(render_template("dataset/view_dataset.html", dataset=dataset))
-    resp.set_cookie("view_cookie", user_cookie, max_age=60 * 60 * 24 * 365 * 2)
+
+    resp = make_response(render_template(template_name, dataset=dataset))
+
+    resp.set_cookie(
+        "view_cookie",
+        user_cookie,
+        max_age=60 * 60 * 24 * 365 * 2,
+    )
 
     return resp
 
@@ -129,5 +149,8 @@ def get_unsynchronized_dataset(dataset_id):
 
     if not dataset:
         abort(404)
+
+    if dataset.dataset_type == "asignatura":
+        return redirect(url_for("asignatura.edit_dataset", dataset_id=dataset_id))
 
     return render_template("dataset/view_dataset.html", dataset=dataset)

@@ -126,10 +126,12 @@ def test_summary_lists_only_the_datasets_owned_by_the_user(user):
         _log_in(driver, host, user)
         driver.get(f"{host}/profile/summary")
 
-        WebDriverWait(driver, 15).until(EC.presence_of_element_located((By.CSS_SELECTOR, "table tbody tr")))
+        WebDriverWait(driver, 15).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, "#user-datasets-table tbody tr")),
+        )
         titles = [
             row.find_element(By.TAG_NAME, "td").text.strip()
-            for row in driver.find_elements(By.CSS_SELECTOR, "table tbody tr")
+            for row in driver.find_elements(By.CSS_SELECTOR, "#user-datasets-table tbody tr")
         ]
 
         assert sorted(titles) == sorted(user["datasets"])
@@ -152,10 +154,12 @@ def test_summary_dataset_titles_link_to_their_own_dataset_page():
         _log_in(driver, host, USER_ONE)
         driver.get(f"{host}/profile/summary")
 
-        WebDriverWait(driver, 15).until(EC.presence_of_element_located((By.CSS_SELECTOR, "table tbody tr a")))
+        WebDriverWait(driver, 15).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, "#user-datasets-table tbody tr a"))
+        )
         links = {
             link.text.strip(): link.get_attribute("href")
-            for link in driver.find_elements(By.CSS_SELECTOR, "table tbody tr a")
+            for link in driver.find_elements(By.CSS_SELECTOR, "#user-datasets-table tbody tr a")
         }
 
         assert sorted(links) == sorted(USER_ONE["datasets"])

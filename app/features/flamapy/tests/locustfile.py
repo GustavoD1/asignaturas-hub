@@ -1,10 +1,9 @@
+import os
 import random
 
 from locust import HttpUser, TaskSet, between, task
+from locust.exception import StopUser
 from splent_framework.environment.host import get_host_for_locust_testing
-
-# Used only if the seeded catalog cannot be discovered through the public API.
-FALLBACK_FILE_IDS = [1]
 
 
 class FlamapyBehavior(TaskSet):
@@ -20,25 +19,47 @@ class FlamapyBehavior(TaskSet):
     """
 
     def on_start(self):
-        self.file_ids = list(FALLBACK_FILE_IDS)
+        api_key = os.environ.get("DATASET_API_LOAD_TEST_KEY")
+
+        if not api_key:
+            raise RuntimeError("DATASET_API_LOAD_TEST_KEY environment variable is required.")
+
+        self.api_headers = {"Authorization": f"Bearer {api_key}"}
+
+        self.file_ids = []
         self.discover_files()
 
     def discover_files(self):
-        """Read the seeded hubfile ids instead of hardcoding them."""
-        response = self.client.get("/api/v1/datasets/", name="/api/v1/datasets/")
-        if response.status_code != 200:
-            print(f"Dataset API listing failed: {response.status_code}")
-            return
+        """Discover published UVL files through the secured dataset API."""
 
-        try:
-            items = response.json().get("items", [])
-        except ValueError:
-            print("Dataset API listing did not return JSON")
-            return
+        with self.client.get(
+            "/api/v1/datasets/",
+            name="/api/v1/datasets/",
+            headers=self.api_headers,
+            catch_response=True,
+        ) as response:
+            if response.status_code != 200:
+                response.failure(f"Dataset API listing failed: {response.status_code}")
+            else:
+                try:
+                    items = response.json()["items"]
 
-        file_ids = [file["file_id"] for item in items for file in item.get("files", []) if file.get("file_id")]
-        if file_ids:
-            self.file_ids = file_ids
+                    self.file_ids = [
+                        file["file_id"]
+                        for item in items
+                        for file in item.get("files", [])
+                        if file.get("file_id") and file.get("file_name", "").lower().endswith(".uvl")
+                    ]
+                except (ValueError, KeyError, TypeError):
+                    response.failure("Invalid dataset API response")
+                else:
+                    if self.file_ids:
+                        response.success()
+                    else:
+                        response.failure("No published UVL files found")
+
+        if not self.file_ids:
+            raise StopUser()
 
     def random_file_id(self):
         return random.choice(self.file_ids)

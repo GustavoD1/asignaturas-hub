@@ -1,0 +1,98 @@
+{% extends "base_template.html" %}
+
+{% block title %}{{ dataset.ds_meta_data.title }}{% endblock %}
+
+{% block content %}
+
+<div class="row mb-3">
+    <div class="col-12">
+        <a href="/explore" class="btn btn-primary btn-sm">
+            <i data-feather="search" class="center-button-icon"></i>
+            Explore more datasets
+        </a>
+    </div>
+</div>
+
+<div class="card mb-4">
+    {% include "dataset/_dataset_metadata.html" %}
+    {% if dataset.ds_meta_data.dataset_doi %}
+    <div class="card-body pt-0">
+        <a href="{{ url_for('asignatura.download_dataset', dataset_id=dataset.id) }}"
+           class="btn btn-outline-primary btn-sm">
+            Download ({{ dataset.get_file_total_size_for_human() }})
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-body">
+
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h3 class="mb-0">Subjects</h3>
+            <span class="badge bg-secondary">
+                {{ dataset.asignaturas | length }}
+            </span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+
+                <thead>
+                    <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Subject</th>
+                        <th scope="col">Year</th>
+                        <th scope="col">Duration</th>
+                        <th scope="col">Credits</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Department</th>
+                        <th scope="col">Professors</th>
+                        <th scope="col">Academic record</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for subject in dataset.asignaturas %}
+                    <tr>
+                        <td>{{ subject.codigo }}</td>
+                        <td>{{ subject.nombre }}</td>
+                        <td>{{ subject.curso }}</td>
+                        <td>{{ subject.duracion }}</td>
+                        <td>{{ subject.creditos }}</td>
+                        <td>{{ subject.tipo_formacion }}</td>
+                        <td>{{ subject.departamento }}</td>
+
+                        <td>
+                            {{ subject.profesores | join(', ') }}
+                        </td>
+
+                        <td>
+                            {% if subject.url_ficha %}
+                            <a href="{{ subject.url_ficha }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="btn btn-outline-primary btn-sm">
+                                View
+                            </a>
+                            {% else %}
+                            <span class="text-secondary">Unavailable</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-secondary">
+                            No subjects available.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

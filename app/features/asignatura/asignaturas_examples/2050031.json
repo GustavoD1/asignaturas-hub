@@ -1,0 +1,17 @@
+{
+  "codigo": "2050031",
+  "nombre": "Derecho en la Informática",
+  "curso": 4,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "OP",
+  "departamento": "FILOSOFÍA DEL DERECHO",
+  "profesores": [
+    "ALFONSO DE JULIOS CAMPUZANO",
+    "CARLOS LOPEZ BRAVO",
+    "DAVID VILA VIÑAS",
+    "FERNANDO BABI RUIZ",
+    "JESUS IGNACIO DELGADO ROJAS"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050031"
+}

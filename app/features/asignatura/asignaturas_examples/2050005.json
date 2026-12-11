@@ -1,0 +1,18 @@
+{
+  "codigo": "2050005",
+  "nombre": "Introducción a la Matemática Discreta",
+  "curso": 1,
+  "duracion": "C1",
+  "creditos": 6.0,
+  "tipo_formacion": "FB",
+  "departamento": "MATEMÁTICA APLICADA I",
+  "profesores": [
+    "AMPARO OSUNA LUCENA",
+    "ISABEL FERNANDEZ DELGADO",
+    "JOSE MANUEL JIMENEZ COBANO",
+    "LUISA MARIA CAMACHO SANTANA",
+    "MARIA DOLORES FRAU GARCIA",
+    "MARIA MAGDALENA FERNANDEZ LEBRON"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050005"
+}

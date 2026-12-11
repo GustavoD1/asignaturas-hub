@@ -1,0 +1,22 @@
+{
+  "codigo": "2050015",
+  "nombre": "Arquitectura de Computadores",
+  "curso": 2,
+  "duracion": "C2",
+  "creditos": 6.0,
+  "tipo_formacion": "OB",
+  "departamento": "ARQUITECTURA Y TECNOLOGÍA DE COMPUTADORES",
+  "profesores": [
+    "ALEJANDRO RAFAEL PINZON ESTRADA",
+    "ANTONIO ABAD CIVIT BALCELLS",
+    "ANTONIO MANUEL PEREZ PEÑA",
+    "BELEN LOPEZ SALAMANCA",
+    "DANIEL CAGIGAS MUÑIZ",
+    "IGNACIO GARCIA VARGAS",
+    "JAVIER CIVIT MASOT",
+    "MARIA TERESA SERRANO GOTARREDONA",
+    "MIGUEL ANGEL RODRIGUEZ JODAR",
+    "RAQUEL BLANCO SUAREZ"
+  ],
+  "url_ficha": "https://www.us.es/estudiar/que-estudiar/oferta-de-grados/grado-en-ingenieria-informatica-ingenieria-del-software/2050015"
+}
