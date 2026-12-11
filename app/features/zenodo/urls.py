@@ -11,10 +11,10 @@ def get_zenodo_api_url():
     return os.getenv("ZENODO_API_URL", default_url)
 
 
-def get_zenodo_record_url(deposition_id):
-    api_url = urlsplit(get_zenodo_api_url())
+def get_zenodo_record_url(deposition_id, *, api_url):
+    parsed_url = urlsplit(api_url)
 
-    if api_url.hostname == "fakenodo":
+    if parsed_url.hostname == "fakenodo":
         return f"/fakenodo/records/{deposition_id}"
 
-    return f"{api_url.scheme}://{api_url.netloc}/records/{deposition_id}"
+    return f"{parsed_url.scheme}://{parsed_url.netloc}/records/{deposition_id}"

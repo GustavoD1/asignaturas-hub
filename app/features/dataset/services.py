@@ -207,7 +207,11 @@ class UVLDatasetService(BaseService):
 
         deposition_id = zenodo_data.get("id")
         if deposition_id is not None:
-            self.update_dsmetadata(dataset.ds_meta_data_id, deposition_id=deposition_id)
+            self.update_dsmetadata(
+                dataset.ds_meta_data_id,
+                deposition_id=deposition_id,
+                zenodo_api_url=zenodo.ZENODO_API_URL,
+            )
             try:
                 for feature_model in dataset.feature_models:
                     zenodo.upload_file(dataset, deposition_id, feature_model)

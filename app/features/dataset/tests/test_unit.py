@@ -74,32 +74,51 @@ def test_get_zenodo_url_is_none_without_a_deposition_id():
 
 
 @pytest.mark.parametrize(
-    "flask_env, configured_api_url, expected_url",
+    "published_api_url, active_api_url, expected_url",
     [
-        ("production", None, "https://zenodo.org/records/42"),
-        ("development", None, "https://sandbox.zenodo.org/records/42"),
         (
-            "development",
+            "https://sandbox.zenodo.org/api/deposit/depositions",
             "http://fakenodo:5000/api/deposit/depositions",
+            "https://sandbox.zenodo.org/records/42",
+        ),
+        (
+            "http://fakenodo:5000/api/deposit/depositions",
+            "https://zenodo.org/api/deposit/depositions",
             "/fakenodo/records/42",
         ),
         (
-            "development",
             "https://zenodo.org/api/deposit/depositions",
+            "https://sandbox.zenodo.org/api/deposit/depositions",
             "https://zenodo.org/records/42",
         ),
     ],
 )
-def test_get_zenodo_url_uses_configured_destination(monkeypatch, flask_env, configured_api_url, expected_url):
-    monkeypatch.setenv("FLASK_ENV", flask_env)
-    if configured_api_url is None:
-        monkeypatch.delenv("ZENODO_API_URL", raising=False)
-    else:
-        monkeypatch.setenv("ZENODO_API_URL", configured_api_url)
-
-    dataset = SimpleNamespace(ds_meta_data=SimpleNamespace(deposition_id=42, dataset_doi="10.1234/dataset1"))
+def test_get_zenodo_url_keeps_the_publishing_destination(
+    monkeypatch, published_api_url, active_api_url, expected_url
+):
+    monkeypatch.setenv("ZENODO_API_URL", active_api_url)
+    dataset = SimpleNamespace(
+        ds_meta_data=SimpleNamespace(
+            deposition_id=42,
+            dataset_doi="10.1234/dataset1",
+            zenodo_api_url=published_api_url,
+        )
+    )
 
     assert DataSet.get_zenodo_url(dataset) == expected_url
+
+
+def test_get_zenodo_url_omits_legacy_record_with_unknown_origin(monkeypatch):
+    monkeypatch.setenv("ZENODO_API_URL", "http://fakenodo:5000/api/deposit/depositions")
+    dataset = SimpleNamespace(
+        ds_meta_data=SimpleNamespace(
+            deposition_id=42,
+            dataset_doi="10.1234/dataset1",
+            zenodo_api_url=None,
+        )
+    )
+
+    assert DataSet.get_zenodo_url(dataset) is None
 
 
 def test_files_and_sizes_are_aggregated_across_feature_models():
@@ -125,7 +144,8 @@ def test_upload_dataset_publishes_when_deposition_response_contains_only_an_id(m
     service = Mock(spec=DataSetService)
     service.create_from_form.return_value = dataset
 
-    zenodo = Mock()
+    api_url = "http://fakenodo:5000/api/deposit/depositions"
+    zenodo = Mock(ZENODO_API_URL=api_url)
     zenodo.create_new_deposition.return_value = {"id": 42}
     doi = "10.0000/fakenodo.42"
     zenodo.get_doi.return_value = doi
@@ -141,6 +161,6 @@ def test_upload_dataset_publishes_when_deposition_response_contains_only_an_id(m
         call.get_doi(42),
     ]
     assert service.update_dsmetadata.call_args_list == [
-        call(7, deposition_id=42),
+        call(7, deposition_id=42, zenodo_api_url=api_url),
         call(7, dataset_doi=doi),
     ]

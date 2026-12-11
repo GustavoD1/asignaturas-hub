@@ -13,6 +13,8 @@ import pytest
 from app import db
 from app.features.asignatura.models import AsignaturaDataset
 from app.features.dataset.models import DSDownloadRecord, DSMetaData
+from app.features.zenodo.services import ZenodoService
+
 
 pytestmark = pytest.mark.integration
 
@@ -244,11 +246,13 @@ def test_other_user_cannot_edit_dataset(test_client, editable_dataset):
 
 
 def test_publish_resumes_existing_deposition(test_client, editable_dataset, monkeypatch):
-    from app.features.zenodo.services import ZenodoService
+    api_url = "http://fakenodo:5000/api/deposit/depositions"
+    monkeypatch.setenv("ZENODO_API_URL", api_url)
 
     created = []
     uploaded = []
     published = []
+    lookups = []
     doi = "10.0000/asignaturas.42"
 
     def create_deposition(self, dataset, *, source_keyword):
@@ -273,7 +277,7 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
         return {"doi": doi}
 
     def get_deposition(self, deposition_id):
-        assert deposition_id == 42
+        lookups.append((self.ZENODO_API_URL, deposition_id))
         return {"files": [{"filename": name} for name in uploaded]}
 
     monkeypatch.setattr(ZenodoService, "create_new_deposition", create_deposition)
@@ -282,13 +286,29 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
     monkeypatch.setattr(ZenodoService, "get_deposition", get_deposition)
 
     url = f"/asignatura/publish/{editable_dataset}"
+
+    # El primer intento crea el depósito, pero falla al publicarlo.
     assert test_client.post(url).status_code == 303
 
     with test_client.application.app_context():
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
         assert dataset.ds_meta_data.deposition_id == 42
+        assert dataset.ds_meta_data.zenodo_api_url == api_url
         assert dataset.ds_meta_data.dataset_doi is None
 
+    # Con el sandbox activo, se bloquea el reintento antes de consultar el ID.
+    monkeypatch.setenv("ZENODO_API_URL", "https://sandbox.zenodo.org/api/deposit/depositions")
+    assert test_client.post(url).status_code == 303
+    assert lookups == []
+    assert published == [42]
+
+    with test_client.application.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.dataset_doi is None
+        assert dataset.ds_meta_data.zenodo_api_url == api_url
+
+    # Al volver a Fakenodo, se retoma el depósito original y se publica.
+    monkeypatch.setenv("ZENODO_API_URL", api_url)
     assert test_client.post(url).status_code == 303
 
     with test_client.application.app_context():
@@ -296,6 +316,7 @@ def test_publish_resumes_existing_deposition(test_client, editable_dataset, monk
         assert dataset.ds_meta_data.dataset_doi == doi
 
     assert created == [editable_dataset]
+    assert lookups == [(api_url, 42)]
     assert sorted(uploaded) == ["primera.json", "segunda.json"]
     assert published == [42, 42]
 

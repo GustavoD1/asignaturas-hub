@@ -53,6 +53,7 @@ class DSMetrics(db.Model):
 class DSMetaData(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     deposition_id = db.Column(db.Integer)
+    zenodo_api_url = db.Column(db.String(512), nullable=True)
     title = db.Column(db.String(120), nullable=False)
     description = db.Column(db.Text, nullable=False)
     publication_type = db.Column(SQLAlchemyEnum(PublicationType), nullable=False)
@@ -94,9 +95,14 @@ class BaseDataset(db.Model):
         return self.ds_meta_data.publication_type.name.replace("_", " ").title()
 
     def get_zenodo_url(self):
-        if self.ds_meta_data.dataset_doi and self.ds_meta_data.deposition_id:
-            return get_zenodo_record_url(self.ds_meta_data.deposition_id)
-        return None
+        metadata = self.ds_meta_data
+        if not (metadata.dataset_doi and metadata.deposition_id and metadata.zenodo_api_url):
+            return None
+
+        return get_zenodo_record_url(
+            metadata.deposition_id,
+            api_url=metadata.zenodo_api_url,
+        )
 
     def get_files_count(self):
         return len(self.files())
