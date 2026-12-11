@@ -24,9 +24,6 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
-COPY rosemary/ ./rosemary
-RUN pip install --no-cache-dir --no-deps ./rosemary
-
 # ------------------------------------------------------------- runtime stage --
 FROM python:3.13-slim
 

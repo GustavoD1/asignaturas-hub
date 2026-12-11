@@ -1,118 +1,96 @@
-// The asset registry loads this script on every page.
+// The whole file is inert outside /explore: the asset registry serves it on
+// every page, so each entry point checks for the search form first.
+function on_explore_page() {
+  return document.getElementById("filters") !== null;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
-  const filters = document.getElementById("filters");
-  if (!filters) return;
-
-  const query = document.getElementById("query");
-  const results = document.getElementById("results");
-  const counter = document.getElementById("results_number");
-  const empty = document.getElementById("results_not_found");
-  const errorMessage = document.getElementById("results_error");
-  const publicationType = document.getElementById("publication_type");
-  const tag = document.getElementById("tag-filter");
-  const author = document.getElementById("author-filter");
-  const from = document.getElementById("date-from");
-  const through = document.getElementById("date-to");
-  const dateCounts = document.getElementById("date-counts");
-
-  const publicationLabels = new Map(
-    Array.from(publicationType.options, (option) => [option.value, option.text]),
-  );
-  for (const option of publicationType.options) {
-    option.dataset.label = publicationLabels.get(option.value);
-  }
-
-  let pending;
-  async function search() {
-    pending?.abort();
-    const request = new AbortController();
-    pending = request;
-    errorMessage.hidden = true;
-
-    try {
-      const response = await fetch("/explore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: request.signal,
-        body: JSON.stringify({
-          csrf_token: document.getElementById("csrf_token").value,
-          query: query.value,
-          sorting: document.querySelector('[name="sorting"]:checked').value,
-          publication_type: publicationType.value,
-          tags: tag.value ? [tag.value] : [],
-          authors: author.value ? [author.value] : [],
-          date_from: from.value,
-          date_to: through.value,
-          include_facets: true,
-        }),
-      });
-      const data = await response.json();
-      if (request.signal.aborted) return;
-      if (!response.ok) throw new Error(data.error ?? "Could not load search results.");
-
-      const datasets = Array.isArray(data) ? data : data.datasets;
-      const count = datasets.length;
-      counter.textContent = `${count} ${count === 1 ? "dataset" : "datasets"} found`;
-      empty.style.display = count === 0 ? "block" : "none";
-      const cards = document.createDocumentFragment();
-      for (const dataset of datasets) cards.appendChild(buildDatasetCard(dataset));
-      results.replaceChildren(cards);
-
-      const facets = data.facets;
-      renderValues(document.getElementById("tag-counts"), facets?.tags);
-      renderValues(document.getElementById("author-counts"), facets?.authors);
-      const publicationCounts = new Map(
-        (facets?.publication_type ?? []).map(({ value, count }) => [value, count]),
-      );
-      for (const option of publicationType.options) {
-        const label = publicationLabels.get(option.value);
-        option.text = facets && option.value !== "any"
-          ? `${label} (${publicationCounts.get(option.value) ?? 0})`
-          : label;
-      }
-
-      dateCounts.replaceChildren(new Option("Choose a date", ""));
-      for (const { value, count } of facets?.date ?? []) {
-        dateCounts.add(new Option(`${value} (${count})`, value));
-      }
-      document.getElementById("date-facet").hidden = !facets?.date?.length;
-    } catch (error) {
-      if (!request.signal.aborted) {
-        errorMessage.textContent = error.message;
-        errorMessage.hidden = false;
-      }
-    }
-  }
-
-  for (const control of [query, publicationType, tag, author, from, through,
-    ...filters.querySelectorAll('[name="sorting"]')]) {
-    control.addEventListener("input", search);
-    control.addEventListener("change", search);
-  }
-  dateCounts.addEventListener("change", () => {
-    if (dateCounts.value) {
-      from.value = through.value = dateCounts.value;
-      search();
-    }
-  });
-  document.getElementById("clear-filters").addEventListener("click", () => {
-    query.value = tag.value = author.value = from.value = through.value = "";
-    publicationType.value = "any";
-    filters.querySelector('[name="sorting"][value="relevance"]').checked = true;
-    search();
-  });
-
-  query.value = new URLSearchParams(location.search).get("query") ?? "";
-  search();
+  if (!on_explore_page()) return;
+  send_query();
 });
 
-function renderValues(datalist, values = []) {
-  datalist.replaceChildren(...values.map(({ value, count }) => {
-    const option = document.createElement("option");
-    option.value = value;
-    option.label = `${value} (${count})`;
-    return option;
-  }));
+function send_query() {
+  console.log("send query...");
+
+  document.getElementById("results").innerHTML = "";
+  document.getElementById("results_not_found").style.display = "none";
+  console.log("hide not found icon");
+
+  const filters = document.querySelectorAll(
+    '#filters input, #filters select, #filters [type="radio"]',
+  );
+
+  // Sequencing guard: each new query supersedes the previous one, so the
+  // in-flight request is aborted before a new one starts. Only the latest
+  // response can repaint the result list.
+  let inFlightController = null;
+
+  filters.forEach((filter) => {
+    // Selects and radios do not fire "input" on every browser (Chrome only
+    // fires "change" for a programmatic option click), so both events run
+    // the search. When a control fires both, the abort guard collapses
+    // them into a single repaint.
+    ["input", "change"].forEach((eventType) =>
+      filter.addEventListener(eventType, () => {
+        const csrfToken = document.getElementById("csrf_token").value;
+
+        const searchCriteria = {
+          csrf_token: csrfToken,
+          query: document.querySelector("#query").value,
+          publication_type: document.querySelector("#publication_type").value,
+          sorting: document.querySelector('[name="sorting"]:checked').value,
+        };
+
+        console.log(document.querySelector("#publication_type").value);
+
+        if (inFlightController !== null) {
+          inFlightController.abort();
+        }
+        inFlightController = new AbortController();
+
+        fetch("/explore", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(searchCriteria),
+          signal: inFlightController.signal,
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            console.log(data);
+            document.getElementById("results").innerHTML = "";
+
+            // results counter
+            const resultCount = data.length;
+            const resultText = resultCount === 1 ? "dataset" : "datasets";
+            document.getElementById("results_number").textContent =
+              `${resultCount} ${resultText} found`;
+
+            if (resultCount === 0) {
+              console.log("show not found icon");
+              document.getElementById("results_not_found").style.display =
+                "block";
+            } else {
+              document.getElementById("results_not_found").style.display =
+                "none";
+            }
+
+            data.forEach((dataset) => {
+              document
+                .getElementById("results")
+                .appendChild(buildDatasetCard(dataset));
+            });
+          })
+          .catch((error) => {
+            // Aborted requests are superseded queries, not failures.
+            if (error.name !== "AbortError") {
+              throw error;
+            }
+          });
+      }),
+    );
+  });
 }
 
 // Validate the protocol using the same base URL as the browser's links.
@@ -150,7 +128,6 @@ function buildDatasetCard(dataset) {
           <div class="dataset-publication"></div>
         </div>
         <p class="text-secondary dataset-date"></p>
-        <p class="dataset-highlight" hidden></p>
         <div class="row mb-2">
           <div class="col-md-4 col-12"><span class="text-secondary">Description</span></div>
           <div class="col-md-8 col-12"><p class="card-text dataset-description"></p></div>
@@ -199,18 +176,6 @@ function buildDatasetCard(dataset) {
   );
   card.querySelector(".dataset-description").textContent =
     dataset.description ?? "";
-
-  const snippet = card.querySelector(".dataset-highlight");
-  for (const part of dataset.highlight ?? []) {
-    if (part.match) {
-      const mark = document.createElement("mark");
-      mark.textContent = part.text;
-      snippet.appendChild(mark);
-    } else {
-      snippet.appendChild(document.createTextNode(part.text));
-    }
-  }
-  snippet.hidden = !snippet.childNodes.length;
 
   const authorsContainer = card.querySelector(".dataset-authors");
   (dataset.authors ?? []).forEach((author) => {
@@ -280,7 +245,7 @@ function set_tag_as_query(tagName) {
 function set_publication_type_as_query(publicationType) {
   const publicationTypeSelect = document.getElementById("publication_type");
   for (let i = 0; i < publicationTypeSelect.options.length; i++) {
-    if (publicationTypeSelect.options[i].dataset.label === publicationType.trim()) {
+    if (publicationTypeSelect.options[i].text === publicationType.trim()) {
       // Set the value of the select to the value of the matching option
       publicationTypeSelect.value = publicationTypeSelect.options[i].value;
       break;
@@ -288,3 +253,50 @@ function set_publication_type_as_query(publicationType) {
   }
   publicationTypeSelect.dispatchEvent(new Event("input", { bubbles: true }));
 }
+
+// Guarded: the asset registry serves every feature's script on every page, so
+// this file also loads where the explore form does not exist.
+if (document.getElementById("clear-filters")) {
+  document
+    .getElementById("clear-filters")
+    .addEventListener("click", clearFilters);
+}
+
+function clearFilters() {
+  // Reset the search query
+  let queryInput = document.querySelector("#query");
+  queryInput.value = "";
+  // queryInput.dispatchEvent(new Event('input', {bubbles: true}));
+
+  // Reset the publication type to its default value
+  let publicationTypeSelect = document.querySelector("#publication_type");
+  publicationTypeSelect.value = "any"; // replace "any" with whatever your default value is
+  // publicationTypeSelect.dispatchEvent(new Event('input', {bubbles: true}));
+
+  // Reset the sorting option
+  let sortingOptions = document.querySelectorAll('[name="sorting"]');
+  sortingOptions.forEach((option) => {
+    option.checked = option.value == "newest"; // replace "default" with whatever your default value is
+    // option.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+
+  // Perform a new search with the reset filters
+  queryInput.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (!on_explore_page()) return;
+
+  let urlParams = new URLSearchParams(window.location.search);
+  let queryParam = urlParams.get("query");
+
+  if (queryParam && queryParam.trim() !== "") {
+    const queryInput = document.getElementById("query");
+    queryInput.value = queryParam;
+    queryInput.dispatchEvent(new Event("input", { bubbles: true }));
+    console.log("throw event");
+  } else {
+    const queryInput = document.getElementById("query");
+    queryInput.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+});

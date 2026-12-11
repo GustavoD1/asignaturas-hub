@@ -18,17 +18,7 @@ class ExploreRepository(BaseRepository):
     def __init__(self):
         super().__init__(BaseDataset)
 
-    def filter(
-        self,
-        query="",
-        sorting="newest",
-        publication_type="any",
-        tags=None,
-        authors=None,
-        start=None,
-        end=None,
-        **kwargs,
-    ):
+    def filter(self, query="", sorting="newest", publication_type="any", tags=[], **kwargs):
         normalized_query = unidecode.unidecode(query).lower()
         cleaned_query = re.sub(r'[,.":\'()\[\]^;!¡¿?]', "", normalized_query)
 
@@ -99,18 +89,7 @@ class ExploreRepository(BaseRepository):
                 datasets = datasets.filter(DSMetaData.publication_type == matching_type)
 
         if tags:
-            trimmed_tags = func.regexp_replace(
-                func.regexp_replace(DSMetaData.tags, "^[[:space:]]+|[[:space:]]+$", ""),
-                "[[:space:]]*,[[:space:]]*",
-                ",",
-            )
-            datasets = datasets.filter(or_(*(func.find_in_set(tag, trimmed_tags) > 0 for tag in tags)))
-        if authors:
-            datasets = datasets.filter(DSMetaData.authors.any(Author.name.in_(authors)))
-        if start is not None:
-            datasets = datasets.filter(self.model.created_at >= start)
-        if end is not None:
-            datasets = datasets.filter(self.model.created_at < end)
+            datasets = datasets.filter(or_(*(DSMetaData.tags.ilike(f"%{tag}%") for tag in tags)))
 
         if sorting == "oldest":
             datasets = datasets.order_by(self.model.created_at.asc())

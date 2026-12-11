@@ -86,11 +86,8 @@ class BaseDataset(db.Model):
         return []
 
     def delete(self):
-        from app.features.explore.search_sync import commit_dataset_change
-
-        dataset_id = self.id
         db.session.delete(self)
-        commit_dataset_change(dataset_id)
+        db.session.commit()
 
     def get_cleaned_publication_type(self):
         return self.ds_meta_data.publication_type.name.replace("_", " ").title()

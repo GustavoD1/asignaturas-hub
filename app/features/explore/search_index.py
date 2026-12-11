@@ -56,5 +56,5 @@ def create_dataset_index(client: Elasticsearch, index: str) -> None:
     client.indices.create(index=index, mappings=DATASET_INDEX_MAPPING, settings=DATASET_INDEX_SETTINGS)
 
 
-def write_dataset_document(client: Elasticsearch, index: str, document: dict, *, refresh: bool = False) -> None:
-    client.index(index=index, id=str(document["dataset_id"]), document=document, refresh=refresh)
+def write_dataset_document(client: Elasticsearch, index: str, document: dict) -> None:
+    client.index(index=index, id=str(document["dataset_id"]), document=document)
