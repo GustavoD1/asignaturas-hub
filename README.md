@@ -10,6 +10,24 @@ Repository of feature models in UVL format integrated with Zenodo and flamapy fo
 
 You can consult the official documentation of the project at [docs.uvlhub.io](https://docs.uvlhub.io/)
 
+## Restore existing Zenodo links after upgrading
+
+After applying the database migrations and before serving traffic, prepare a
+CSV with the header `dataset_id,deposition_id,backend`. Verify each row against
+its original deposit and saved DOI. The supported backends are `production`,
+`sandbox`, and `fakenodo`.
+
+Run the import once against the upgraded database using the deployment's
+application environment.
+
+```sh
+flask zenodo:restore-origins /path/to/verified-origins.csv --verified
+```
+
+If validation fails, correct the CSV and rerun the import. The entire batch is
+rolled back on validation errors. The application stores the verified origins
+in the database for future restarts.
+
 ## Elasticsearch deployment
 
 Docker and Vagrant provision Elasticsearch 9.3.8, compatible with the Python
