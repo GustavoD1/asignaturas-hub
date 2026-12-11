@@ -11,7 +11,6 @@ from app import app, db
 from app.features.auth.models import User
 from app.features.dataset.models import DSDownloadRecord, DSMetaData, DSViewRecord, UVLDataset
 from app.features.hubfile.models import HubfileDownloadRecord, HubfileViewRecord
-
 from tests.selenium_support import close_driver, get_host_for_selenium_testing, initialize_driver
 
 pytestmark = pytest.mark.e2e
