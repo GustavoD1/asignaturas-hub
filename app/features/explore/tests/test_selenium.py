@@ -92,8 +92,8 @@ def test_explore_page_offers_the_whole_search_form():
         assert driver.find_element(By.ID, "clear-filters").is_displayed()
 
         sorting = driver.find_elements(By.CSS_SELECTOR, 'input[name="sorting"]')
-        assert [option.get_attribute("value") for option in sorting] == ["newest", "oldest"]
-        assert sorting[0].is_selected(), "newest first should be the default sorting"
+        assert [option.get_attribute("value") for option in sorting] == ["relevance", "newest", "oldest"]
+        assert sorting[0].is_selected(), "text searches should default to relevance"
     finally:
         close_driver(driver)
 
@@ -362,5 +362,41 @@ def test_asignatura_result_card_links_to_detail_and_download():
         ]
         assert len(download_links) == 1
         assert "Download" in download_links[0].text
+    finally:
+        close_driver(driver)
+
+
+def test_search_highlights_and_facets_are_rendered_safely():
+    driver = initialize_driver()
+    try:
+        open_explore(driver, get_host_for_selenium_testing())
+        result = driver.execute_script("""
+            const marker = '<b>Untrusted</b>';
+            const card = buildDatasetCard({
+                title: 'Search result',
+                highlight: [{text: marker, match: true}, {text: ' match', match: false}],
+            });
+            renderValues(document.getElementById("tag-counts"), [{value: marker, count: 2}]);
+            const tagOption = document.querySelector("#tag-counts option");
+            const snippet = card.querySelector(".dataset-highlight");
+            return {
+                snippet: snippet.textContent,
+                highlightedText: snippet.querySelector("mark").textContent,
+                injectedElements: snippet.querySelectorAll("b").length,
+                label: tagOption.label,
+            };
+            """)
+        assert result == {
+            "snippet": "<b>Untrusted</b> match",
+            "highlightedText": "<b>Untrusted</b>",
+            "injectedElements": 0,
+            "label": "<b>Untrusted</b> (2)",
+        }
+        tag = driver.find_element(By.ID, "tag-filter")
+        tag.send_keys("absent-exact-tag")
+        wait_for_results(driver, 0)
+        driver.find_element(By.ID, "clear-filters").click()
+        wait_for_results(driver, SEEDED_DATASET_COUNT)
+        assert tag.get_attribute("value") == ""
     finally:
         close_driver(driver)
