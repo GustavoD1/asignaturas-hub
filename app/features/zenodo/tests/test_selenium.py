@@ -87,7 +87,6 @@ def _connection_check(driver, host):
     return driver.execute_async_script(FETCH_CONNECTION_CHECK)
 
 
-
 def test_connection_check_redirects_anonymous_callers_to_login():
     driver = initialize_driver()
     try:
@@ -146,9 +145,7 @@ def test_seeded_datasets_with_unknown_origin_have_no_zenodo_record_link():
         for doi in SEEDED_RECORDS:
             driver.get(f"{host}/doi/{doi}/")
 
-            WebDriverWait(driver, 15).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "h1"))
-            )
+            WebDriverWait(driver, 15).until(EC.presence_of_element_located((By.CSS_SELECTOR, "h1")))
             page_text = driver.find_element(By.TAG_NAME, "body").text
             assert "Zenodo record" not in page_text
     finally:

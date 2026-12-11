@@ -1,9 +1,9 @@
 import unittest
 from io import BytesIO
+from tempfile import TemporaryDirectory
 
 import pytest
 from fakenodo_app import create_app
-from tempfile import TemporaryDirectory
 
 pytestmark = pytest.mark.integration
 
@@ -423,7 +423,6 @@ class DepositionTests(unittest.TestCase):
         response = self.client.get("/records/999999")
 
         self.assertEqual(response.status_code, 404)
-
 
     def test_persists_records_files_versions_and_id_counter_when_reopened(self):
         with TemporaryDirectory() as directory:

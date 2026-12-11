@@ -93,9 +93,7 @@ def test_get_zenodo_url_is_none_without_a_deposition_id():
         ),
     ],
 )
-def test_get_zenodo_url_keeps_the_publishing_destination(
-    monkeypatch, published_api_url, active_api_url, expected_url
-):
+def test_get_zenodo_url_keeps_the_publishing_destination(monkeypatch, published_api_url, active_api_url, expected_url):
     monkeypatch.setenv("ZENODO_API_URL", active_api_url)
     dataset = SimpleNamespace(
         ds_meta_data=SimpleNamespace(
