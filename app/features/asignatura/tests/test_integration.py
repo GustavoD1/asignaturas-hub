@@ -405,6 +405,7 @@ def test_owner_can_download_published_dataset(test_client, editable_dataset):
         "segunda.json": "2050007",
     }
 
+
 def test_owner_can_unlink_a_legacy_draft_and_edit_it_again(test_client, editable_dataset):
     with test_client.application.app_context():
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
@@ -433,9 +434,7 @@ def test_owner_can_unlink_a_legacy_draft_and_edit_it_again(test_client, editable
         (None, "https://sandbox.zenodo.org/api/deposit/depositions"),
     ],
 )
-def test_recovery_rejects_published_or_known_origin_datasets(
-    test_client, editable_dataset, doi, api_url
-):
+def test_recovery_rejects_published_or_known_origin_datasets(test_client, editable_dataset, doi, api_url):
     with test_client.application.app_context():
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
         dataset.ds_meta_data.deposition_id = 42
@@ -484,10 +483,9 @@ def test_other_user_cannot_recover_a_legacy_draft(test_client, editable_dataset)
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
         assert dataset.ds_meta_data.deposition_id == 42
 
+
 @pytest.mark.parametrize("doi", [None, "10.5281/zenodo.42"])
-def test_restore_origin_updates_a_verified_legacy_dataset(
-    test_client, editable_dataset, monkeypatch, doi
-):
+def test_restore_origin_updates_a_verified_legacy_dataset(test_client, editable_dataset, monkeypatch, doi):
     from rosemary.commands.zenodo_restore_origin import zenodo_restore_origin
 
     app = test_client.application
@@ -523,9 +521,7 @@ def test_restore_origin_updates_a_verified_legacy_dataset(
         ["99", "sandbox", "--verified"],
     ],
 )
-def test_restore_origin_requires_verification_and_matching_deposition_id(
-    test_client, editable_dataset, arguments
-):
+def test_restore_origin_requires_verification_and_matching_deposition_id(test_client, editable_dataset, arguments):
     from rosemary.commands.zenodo_restore_origin import zenodo_restore_origin
 
     app = test_client.application
