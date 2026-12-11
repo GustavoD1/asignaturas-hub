@@ -7,6 +7,11 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
+from app import app, db
+from app.features.auth.models import User
+from app.features.dataset.models import DSDownloadRecord, DSMetaData, DSViewRecord, UVLDataset
+from app.features.hubfile.models import HubfileDownloadRecord, HubfileViewRecord
+
 from tests.selenium_support import close_driver, get_host_for_selenium_testing, initialize_driver
 
 pytestmark = pytest.mark.e2e
@@ -54,12 +59,44 @@ fetch(url)
 """
 
 
-def test_tokenless_upload_opens_the_published_fakenodo_record():
+@pytest.fixture
+def fakenodo_dataset_title():
+    title = f"Fakenodo e2e {uuid4().hex}"
+    yield title
+
+    # Selenium writes to the running development application's database.
+    with app.app_context():
+        statement = (
+            db.select(UVLDataset)
+            .join(UVLDataset.ds_meta_data)
+            .join(User, User.id == UVLDataset.user_id)
+            .where(DSMetaData.title == title, User.email == "user1@example.com")
+        )
+        dataset = db.session.execute(statement).scalar_one_or_none()
+        if dataset is None:
+            return
+
+        metadata = dataset.ds_meta_data
+        file_ids = [file.id for file in dataset.files()]
+        if file_ids:
+            db.session.execute(db.delete(HubfileViewRecord).where(HubfileViewRecord.file_id.in_(file_ids)))
+            db.session.execute(db.delete(HubfileDownloadRecord).where(HubfileDownloadRecord.file_id.in_(file_ids)))
+
+        db.session.execute(db.delete(DSViewRecord).where(DSViewRecord.dataset_id == dataset.id))
+        db.session.execute(db.delete(DSDownloadRecord).where(DSDownloadRecord.dataset_id == dataset.id))
+
+        db.session.delete(dataset)
+        db.session.flush()
+        db.session.delete(metadata)
+        db.session.commit()
+
+
+def test_tokenless_upload_opens_the_published_fakenodo_record(fakenodo_dataset_title):
     api_url = urlsplit(os.getenv("ZENODO_API_URL", ""))
     if api_url.hostname != "fakenodo" or os.getenv("ZENODO_ACCESS_TOKEN"):
         pytest.skip("Run with ZENODO_API_URL pointing to fakenodo and no Zenodo access token.")
 
-    title = f"Fakenodo e2e {uuid4().hex}"
+    title = fakenodo_dataset_title
     driver = initialize_driver()
     try:
         host = get_host_for_selenium_testing()
