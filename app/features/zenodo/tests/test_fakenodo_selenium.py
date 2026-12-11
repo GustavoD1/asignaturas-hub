@@ -1,16 +1,22 @@
 import os
 from urllib.parse import urlsplit
 from uuid import uuid4
+from pathlib import Path
+import shutil
 
 import pytest
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
+
 from app import app, db
 from app.features.auth.models import User
 from app.features.dataset.models import DSDownloadRecord, DSMetaData, DSViewRecord, UVLDataset
 from app.features.hubfile.models import HubfileDownloadRecord, HubfileViewRecord
+from app.features.dataset.storage import dataset_upload_dir
+from app.features.explore.search_index import create_search_client
+from app.features.explore.search_sync import DATASET_INDEX, commit_dataset_change
 from tests.selenium_support import close_driver, get_host_for_selenium_testing, initialize_driver
 
 pytestmark = pytest.mark.e2e
@@ -20,7 +26,8 @@ const [title, done] = arguments;
 
 (async () => {
     const file = new FormData();
-    file.set("file", new File(["features\\n\\tRoot\\n"], "model.uvl", {type: "text/plain"}));
+    const filename = `${title.replaceAll(" ", "-")}.uvl`;
+    file.set("file", new File(["features\\n\\tRoot\\n"], filename, {type: "text/plain"}));
 
     const upload = await fetch("/dataset/file/upload", {method: "POST", body: file});
     const uploaded = await upload.json();
@@ -60,41 +67,58 @@ fetch(url)
 
 @pytest.fixture
 def fakenodo_dataset_title():
+    api_url = urlsplit(os.getenv("ZENODO_API_URL", ""))
+    if api_url.hostname != "fakenodo" or os.getenv("ZENODO_ACCESS_TOKEN"):
+        pytest.skip("Run with ZENODO_API_URL pointing to fakenodo and no Zenodo access token.")
+
     title = f"Fakenodo e2e {uuid4().hex}"
     yield title
 
-    # Selenium writes to the running development application's database.
     with app.app_context():
+        user = db.session.execute(
+            db.select(User).where(User.email == "user1@example.com")
+        ).scalar_one()
+        filename = f"{title.replace(' ', '-')}.uvl"
+        (Path(user.temp_folder()) / filename).unlink(missing_ok=True)
+
         statement = (
             db.select(UVLDataset)
             .join(UVLDataset.ds_meta_data)
-            .join(User, User.id == UVLDataset.user_id)
-            .where(DSMetaData.title == title, User.email == "user1@example.com")
+            .where(DSMetaData.title == title, UVLDataset.user_id == user.id)
         )
         dataset = db.session.execute(statement).scalar_one_or_none()
         if dataset is None:
             return
 
+        dataset_id = dataset.id
+        upload_dir = dataset_upload_dir(user.id, dataset_id)
         metadata = dataset.ds_meta_data
         file_ids = [file.id for file in dataset.files()]
+
         if file_ids:
             db.session.execute(db.delete(HubfileViewRecord).where(HubfileViewRecord.file_id.in_(file_ids)))
             db.session.execute(db.delete(HubfileDownloadRecord).where(HubfileDownloadRecord.file_id.in_(file_ids)))
 
-        db.session.execute(db.delete(DSViewRecord).where(DSViewRecord.dataset_id == dataset.id))
-        db.session.execute(db.delete(DSDownloadRecord).where(DSDownloadRecord.dataset_id == dataset.id))
+        db.session.execute(db.delete(DSViewRecord).where(DSViewRecord.dataset_id == dataset_id))
+        db.session.execute(db.delete(DSDownloadRecord).where(DSDownloadRecord.dataset_id == dataset_id))
 
         db.session.delete(dataset)
         db.session.flush()
         db.session.delete(metadata)
-        db.session.commit()
+        commit_dataset_change(dataset_id)
+
+        if upload_dir.exists():
+            shutil.rmtree(upload_dir)
+
+        client = create_search_client()
+        if client is not None:
+            with client:
+                assert not client.exists(index=DATASET_INDEX, id=str(dataset_id)), (
+                    f"Dataset {dataset_id} is still present in Elasticsearch after teardown."
+                )
 
 
 def test_tokenless_upload_opens_the_published_fakenodo_record(fakenodo_dataset_title):
-    api_url = urlsplit(os.getenv("ZENODO_API_URL", ""))
-    if api_url.hostname != "fakenodo" or os.getenv("ZENODO_ACCESS_TOKEN"):
-        pytest.skip("Run with ZENODO_API_URL pointing to fakenodo and no Zenodo access token.")
-
     title = fakenodo_dataset_title
     driver = initialize_driver()
     try:
