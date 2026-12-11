@@ -90,7 +90,9 @@ def test_explore_page_renders_the_search_form(test_client):
     assert b'name="publication_type"' in response.data
 
 
-def test_search_returns_only_the_matching_datasets(test_app, test_client):
+@pytest.mark.parametrize("endpoint", [None, "http://127.0.0.1:1"], ids=["disabled", "unreachable"])
+def test_sql_search_without_an_available_elasticsearch(test_app, test_client, monkeypatch, endpoint):
+    monkeypatch.setitem(test_app.config, "ELASTICSEARCH_URL", endpoint)
     _seed_corpus(test_app)
     response = test_client.post("/explore", json={"query": "alice"})
     assert response.status_code == 200

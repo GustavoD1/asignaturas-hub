@@ -94,6 +94,11 @@ class BaseDataset(db.Model):
     def get_cleaned_publication_type(self):
         return self.ds_meta_data.publication_type.name.replace("_", " ").title()
 
+    def get_uvlhub_doi(self):
+        from app.features.dataset.services import DataSetService
+
+        return DataSetService().get_uvlhub_doi(self)
+
     def get_zenodo_url(self):
         metadata = self.ds_meta_data
         if not (metadata.dataset_doi and metadata.deposition_id and metadata.zenodo_api_url):
@@ -139,11 +144,6 @@ class UVLDataset(BaseDataset):
 
     def files(self):
         return [file for feature_model in self.feature_models for file in feature_model.files]
-
-    def get_uvlhub_doi(self):
-        from app.features.dataset.services import DataSetService
-
-        return DataSetService().get_uvlhub_doi(self)
 
     def to_dict(self):
         return {

@@ -4,7 +4,7 @@ from splent_framework.utils.form_helpers import form_error, form_success
 
 from app.features.auth.services import AuthenticationService, UserSessionService
 from app.features.profile import profile_bp
-from app.features.profile.forms import SessionActionForm, UserProfileForm
+from app.features.profile.forms import ChangePasswordForm, SessionActionForm, UserProfileForm
 from app.features.profile.services import (
     UserProfileService,
     build_session_view_items,
@@ -117,3 +117,34 @@ def revoke_other_sessions():
         flash("No other active sessions to close.", "info")
 
     return redirect(url_for("profile.list_sessions"))
+
+
+@profile_bp.route("/profile/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    form = ChangePasswordForm()
+
+    if request.method == "POST":
+        if not form.validate_on_submit():
+            if form.csrf_token.errors:
+                abort(400)
+            return render_template("profile/change_password.html", form=form)
+
+        success, error = user_profile_service.change_password(
+            user=current_user._get_current_object(),
+            current_password=form.current_password.data,
+            new_password=form.new_password.data,
+            user_session_service=user_session_service,
+        )
+        if not success:
+            form.current_password.errors.append(error)
+            flash(error, "danger")
+            return render_template("profile/change_password.html", form=form)
+
+        flash(
+            "Password updated successfully. All other active sessions have been closed.",
+            "success",
+        )
+        return redirect(url_for("profile.my_profile"))
+
+    return render_template("profile/change_password.html", form=form)
