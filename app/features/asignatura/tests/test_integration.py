@@ -539,3 +539,37 @@ def test_restore_origin_requires_verification_and_matching_deposition_id(test_cl
     with app.app_context():
         dataset = db.session.get(AsignaturaDataset, editable_dataset)
         assert dataset.ds_meta_data.zenodo_api_url is None
+
+
+def test_restore_origins_imports_an_atomic_batch(test_client, editable_dataset, tmp_path, monkeypatch):
+    from rosemary.commands.zenodo_restore_origin import zenodo_restore_origins
+
+    app = test_client.application
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        dataset.ds_meta_data.deposition_id = 42
+        dataset.ds_meta_data.dataset_doi = "10.5281/zenodo.42"
+        db.session.commit()
+
+    manifest = tmp_path / "verified-origins.csv"
+    header = "dataset_id,deposition_id,backend\n"
+    valid_row = f"{editable_dataset},42,production\n"
+    manifest.write_text(header + valid_row + f"{editable_dataset},99,sandbox\n", encoding="utf-8")
+
+    runner = app.test_cli_runner()
+    result = runner.invoke(zenodo_restore_origins, [str(manifest), "--verified"])
+    assert result.exit_code != 0
+    assert "CSV line 3" in result.output
+
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.ds_meta_data.zenodo_api_url is None
+
+    manifest.write_text(header + valid_row, encoding="utf-8")
+    result = runner.invoke(zenodo_restore_origins, [str(manifest), "--verified"])
+    assert result.exit_code == 0, result.output
+
+    monkeypatch.setenv("ZENODO_API_URL", "http://fakenodo:5000/api/deposit/depositions")
+    with app.app_context():
+        dataset = db.session.get(AsignaturaDataset, editable_dataset)
+        assert dataset.get_zenodo_url() == "https://zenodo.org/records/42"
