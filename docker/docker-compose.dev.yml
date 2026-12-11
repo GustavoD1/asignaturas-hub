@@ -35,6 +35,10 @@ services:
     build:
       context: ./fakenodo
       dockerfile: ../images/Dockerfile.fakenodo
+    environment:
+      FAKENODO_DATABASE_PATH: /data/fakenodo.sqlite3
+    volumes:
+      - fakenodo_data:/data
     ports:
       - "127.0.0.1:5001:5000"
     networks:
@@ -106,6 +110,7 @@ services:
 
 volumes:
   db_data:
+  fakenodo_data:
 
 networks:
   uvlhub_network:
