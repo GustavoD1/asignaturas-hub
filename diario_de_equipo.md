@@ -1,6 +1,5 @@
 # Diario de equipo
 <div align="center">
-  <img src="https://github.com/user-attachments/assets/ef452e8f-e6bc-4239-81e9-59a977e65a07" width="450" alt="image"/>
  
   ### **Evolución y Gestión de la Configuración**    
   ### **Asignaturas-hub**      
@@ -31,6 +30,12 @@
 
 
 3. [Reunión del lunes 23 de noviembre](#reunión-del-lunes-23-de-noviembre-clase-de-laboratorio)
+
+
+4. [Reunión del lunes 30 de noviembre](#reunión-del-lunes-30-de-noviembre-clase-de-laboratorio)
+
+
+5. [Decisión issue Fakenodo (#3)](#decisión-issue-fakenodo-3)
 
 
 
@@ -160,14 +165,45 @@ Además, se acordó modificar el workflow *CI_pytest.yml* para evitar que se eje
 Durante la sesión de laboratorio se llevó a cabo una revisión de los repositorios de otros equipos de la asignatura. A partir de esta actividad, se identificaron dos prácticas que se decidió incorporar a nuestra metodología de trabajo:
 
 
-- **Establecimiento de prioridades de las Issues:** se acordó utilizar la opción *Priority* que ofrece el tablero Kanban de GitHub para establecer y visualizar el nivel de prioridad de las distintas Issues.
+- **Establecimiento de prioridades de las Issues:** se acordó utilizar la opción *Priority* que ofrece el tablero Kanban de GitHub para establecer y visualizar el nivel de prioridad de las distintas Issues. El criterio establecido hasta el momento consiste en asignar la máxima prioridad (`P0`) a las Issues correspondientes a los Work Items obligatorios y a sus respectivas sub-issues, así como a aquellas relacionadas con la implementación de workflows y los procesos de integración y despliegue continuos (CI/CD).
 
 
 - **Gestión de las *sub-issues* :** se decidió dejar de establecer manualmente la relación entre las Issues principales y sus subtareas mediante referencias en sus descripciones. En su lugar, se utilizará la funcionalidad `Create sub-issues` que proporciona GitHub, permitiendo establecer directamente la relación jerárquica entre ambas.
 De esta forma, se podrá visualizar con mayor claridad la división de los work items en subtareas y realizar un seguimiento más sencillo del estado de desarrollo de cada una.
 
 
+# Reunión del lunes 30 de noviembre (clase de laboratorio)
+**Fecha:** 30/11/2026  
+**Hora de inicio y finalización:** 15:30 - 17:10  
+**Tipo de reunión / medio utilizado:** presencial  
+**Participantes:**
+- Gustavo Delgado Álvarez
+- José Antonio Reina Navarro
+- Laura Cubero Sánchez
+- Alejandro León Martín Lama
+- Henrique Rebollo Padovani
+
+
+## Temas tratados y decisiones tomadas
+Durante la sesión de laboratorio se llevó a cabo una revisión de los repositorios de otros equipos de la asignatura. A partir de esta actividad, se acordaron los siguientes aspectos:
+
+
+- **Plataforma de despliegue:** se intentó desplegar el proyecto en la plataforma seleccionada inicialmente durante la reunión del 9 de noviembre. Sin embargo, debido a las dificultades encontradas durante el proceso, se decidió utilizar `Render` como plataforma alternativa.
+
+
+- **Workflows:** se acordó crear un nuevo workflow para ejecutar las pruebas de integración, servicios y repositorios, ya que actualmente estas pruebas no están automatizadas ni se ejecutan mediante ningún workflow del repositorio. Se determinó que este workflow se ejecutará cuando se realice un merge hacia la rama `trunk`.
+
+
+
+
+# Decisión issue Fakenodo (#3)
+Hemos elegido implementar **Fakenodo como un contenedor separado en el Docker Compose de desarrollo** porque nos parecía más realista simular Zenodo como un servicio externo a UVLHub. Los dos servicios se comunican por HTTP y podemos probar las subidas sin token, la publicación de depósitos y el comportamiento de los DOI con el cliente que ya teníamos, cambiando solo `ZENODO_API_URL`.
+
+También queríamos poder detener o reiniciar Fakenodo mientras UVLHub sigue en marcha. Así podemos comprobar cómo responde UVLHub si el servicio externo deja de estar disponible. Cuando Fakenodo vuelve a arrancar, conserva los depósitos y sus DOI gracias al volumen de Docker.
+
+Una *feature* habría sido más fácil de arrancar al reutilizar el Flask de UVLHub. Nos pareció que merecía la pena añadir un servicio a Compose para poder probar también esos casos.
+
+
 
 
 </div>
-
